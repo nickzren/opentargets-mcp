@@ -5,6 +5,7 @@ Defines API methods and MCP tools related to 'Disease' entities in Open Targets.
 from typing import Any, Dict, List, Optional
 from ..queries import OpenTargetsClient
 from ..utils import (
+    MAX_PAGE_SIZE,
     build_literature_variables,
     filter_none_values,
     promote_clinical_candidates,
@@ -383,7 +384,7 @@ class DiseaseApi:
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `efo_id` (`str`): Disease identifier.
         - `threshold` (`Optional[float]`): Minimum similarity score (0-1), default 0.5.
-        - `size` (`int`): Maximum similar diseases to return (default 10).
+        - `size` (`int`): Maximum similar diseases to return (default 10, at most 500).
         - `entity_names` (`Optional[List[str]]`): Entity types to include; defaults to `["disease"]`.
         - `additional_entity_ids` (`Optional[List[str]]`): Additional entity IDs for similarity context.
 
@@ -440,7 +441,7 @@ class DiseaseApi:
             }
         }
         """
-        validated_size = validate_required_int(size, "size")
+        validated_size = validate_required_int(size, "size", maximum=MAX_PAGE_SIZE)
         variables = {
             "efoId": efo_id,
             "threshold": threshold,

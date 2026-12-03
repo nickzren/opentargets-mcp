@@ -160,9 +160,10 @@ Example scripts are in [`examples/`](https://github.com/nickzren/opentargets-mcp
 0.8 moves to the GraphQL API that Open Targets introduced with the 26.12 release; the previous API is switched off on 1 February 2027. If you set `OPEN_TARGETS_API_URL` to the old `/api/v4/graphql` address, remove it.
 
 - **Paging**: `cursor` is gone. Evidence, literature and disease known-drug tools take `page_index` and `page_size`.
-- **Lists became pages**: drug warnings, pharmacogenomics, mouse phenotypes, DepMap essentiality and similar entities return `{count, rows}`.
+- **Lists became pages**: drug warnings, pharmacogenomics, mouse phenotypes, DepMap essentiality and similar entities return `{count, rows}`. `get_drug_linked_diseases` is paged too (10 rows by default), and similar-entity `size` is capped at 500.
 - **Credible sets**: `study_locus_id` is now `credible_set_id`, and fields follow the new names (`credibleSetId`, `leadVariant`, `fineMappingMethod`, `logBayesFactor`). `get_credible_sets` takes credible set IDs, one study or one variant; filtering by region is no longer possible.
-- **Evidence scope**: `get_target_disease_evidence` no longer takes `enable_indirect`, because the API always includes descendant diseases. `get_target_disease_biomarkers` keeps it and reads the Cancer Biomarkers datasource.
+- **Evidence scope**: `get_target_disease_evidence` no longer takes `enable_indirect`, because the API always includes descendant diseases. `get_target_disease_biomarkers` keeps it and reads the Cancer Biomarkers datasource: rows are that datasource's flat fields (`diseaseId`, `biomarkerGeneticVariations`, `drugName` and so on), and `filteredCount`, `unfilteredCount` and `upstreamCount` are gone because `count` is now exact.
+- **Moved or renamed fields**: `adverseEvents.criticalValue` is `adverseEvents.stats.criticalValue`, and `adverseEvents` is `null` for a drug with no pharmacovigilance data. Literature `earliestPubYear` and `filteredCount` are replaced by `stats.earliestPubDate`. Expression `specificity_score` and `distribution_score` are `specificityScore` and `distributionScore`. Variant intervals carry the biosample name under `biosample`, and transcript consequences no longer have SIFT or PolyPhen predictions.
 - **Approval**: `isApproved` is true only at clinical stage `APPROVAL`; a Phase 4 trial no longer counts.
 - **Removed**: `get_gene_ontology_terms`, `get_disease_otar_projects` and `get_target_tep`, whose data the API no longer serves.
 

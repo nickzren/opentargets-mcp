@@ -4,6 +4,8 @@ from typing import Any, Dict, Iterable, Optional
 
 from .exceptions import ValidationError
 
+MAX_PAGE_SIZE = 500
+
 
 def filter_none_values(variables: Dict[str, Any]) -> Dict[str, Any]:
     """Remove None values from a dictionary.
@@ -147,6 +149,7 @@ def flatten_mechanism_targets(
                     "mechanismOfAction", mechanism.get("mechanismOfAction")
                 )
                 target.setdefault("actionType", mechanism.get("actionType"))
+                target.setdefault("curation", mechanism.get("curation"))
             targets_by_id.setdefault(target["id"], target)
     return list(targets_by_id.values())
 
