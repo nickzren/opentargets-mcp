@@ -58,8 +58,6 @@ def test_status_comes_from_the_first_report_only():
     [
         ("target/associations.py", "TargetKnownDrugs"),
         ("disease.py", "DiseaseKnownDrugs"),
-        ("drug/identity.py", "DrugInfo"),
-        ("drug/associations.py", "DrugLinkedDiseases"),
     ],
 )
 def test_queries_select_only_the_report_status(module, query_name):
@@ -69,8 +67,22 @@ def test_queries_select_only_the_report_status(module, query_name):
     assert selection == ["trialOverallStatus"]
 
 
+@pytest.mark.parametrize(
+    "module, query_name",
+    [
+        ("drug/identity.py", "DrugInfo"),
+        ("drug/associations.py", "DrugLinkedDiseases"),
+    ],
+)
+def test_indication_queries_ask_for_the_count_not_the_reports(module, query_name):
+    """These tools return no `status`, so fetching every report only to count them is waste."""
+    body = (_SRC / module).read_text().split(f"query {query_name}", 1)[1].split('"""', 1)[0]
+    assert "clinicalReportCount" in body
+    assert "clinicalReports" not in body
+
+
 @pytest.mark.asyncio
-async def test_drug_info_counts_indication_reports_and_keeps_mechanism_urls():
+async def test_drug_info_keeps_indication_report_counts_and_mechanism_urls():
     references = [{"source": "DailyMed", "ids": ["x"], "urls": ["https://example.test/x"]}]
     response = {
         "drug": {
@@ -81,8 +93,8 @@ async def test_drug_info_counts_indication_reports_and_keeps_mechanism_urls():
             "indications": {
                 "count": 2,
                 "rows": [
-                    {"disease": {"id": "D1"}, "maxClinicalStage": "PHASE_2", "clinicalReports": [{}, {}]},
-                    {"disease": {"id": "D2"}, "maxClinicalStage": "APPROVAL", "clinicalReports": []},
+                    {"disease": {"id": "D1"}, "maxClinicalStage": "PHASE_2", "clinicalReportCount": 2},
+                    {"disease": {"id": "D2"}, "maxClinicalStage": "APPROVAL", "clinicalReportCount": 0},
                 ],
             },
         }
@@ -92,7 +104,6 @@ async def test_drug_info_counts_indication_reports_and_keeps_mechanism_urls():
 
     indications = result["drug"]["indications"]
     assert [row["clinicalReportCount"] for row in indications["rows"]] == [2, 0]
-    assert not any("clinicalReports" in row for row in indications["rows"])
     assert indications["count"] == 2
     assert result["drug"]["mechanismsOfAction"]["rows"][0]["references"] == [
         {"source": "DailyMed", "ids": ["x"], "urls": ["https://example.test/x"]}
@@ -108,9 +119,9 @@ def test_drug_info_query_keeps_mechanism_reference_urls():
 @pytest.mark.asyncio
 async def test_drug_linked_diseases_rows_carry_report_counts():
     rows = [
-        {"id": "i1", "maxClinicalStage": "PHASE_2", "disease": {"id": "D1"}, "clinicalReports": [{}] * 3},
-        {"id": "i2", "maxClinicalStage": "APPROVAL", "disease": {"id": "D2"}, "clinicalReports": []},
-        {"id": "i3", "maxClinicalStage": "PHASE_1", "disease": {"id": "D3"}, "clinicalReports": None},
+        {"id": "i1", "maxClinicalStage": "PHASE_2", "disease": {"id": "D1"}, "clinicalReportCount": 3},
+        {"id": "i2", "maxClinicalStage": "APPROVAL", "disease": {"id": "D2"}, "clinicalReportCount": 0},
+        {"id": "i3", "maxClinicalStage": "PHASE_1", "disease": {"id": "D3"}},
     ]
     response = {"drug": {"id": "CHEMBL1", "indications": {"count": 9, "rows": rows}}}
 

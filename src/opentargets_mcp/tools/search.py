@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Optional
 import logging
 from ..exceptions import ValidationError
 from ..queries import OpenTargetsClient
-from ..utils import filter_none_values, validate_required_int
+from ..utils import MAX_PAGE_SIZE, filter_none_values, validate_required_int
 
 logger = logging.getLogger(__name__)
 
@@ -253,7 +253,7 @@ class SearchApi:
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `entity_id` (`str`): Ensembl gene identifier (`"ENSG..."`) for the reference target.
         - `threshold` (`Optional[float]`): Minimum similarity score (0–1) to include; defaults to `0.5`.
-        - `size` (`int`): Maximum number of similar entities to return (default 10).
+        - `size` (`int`): Maximum number of similar entities to return (default 10, at most 500).
         - `entity_names` (`Optional[List[str]]`): Restrict results to `["target"]`, `["disease"]`, `["drug"]`, or a combination; defaults to the API's mix of all three.
 
         **Returns**
@@ -269,7 +269,7 @@ class SearchApi:
         logger.info([hit["object"]["approvedSymbol"] for hit in similar["target"]["similarEntities"]["rows"]])
         ```
         """
-        validated_size = validate_required_int(size, "size")
+        validated_size = validate_required_int(size, "size", maximum=MAX_PAGE_SIZE)
         if threshold is not None and (
             not isinstance(threshold, (int, float)) or not 0 <= threshold <= 1
         ):

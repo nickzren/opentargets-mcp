@@ -5,9 +5,9 @@ Defines API methods and MCP tools related to a drug's associations with other en
 from typing import Any, Dict, List, Optional
 from ...queries import OpenTargetsClient
 from ...utils import (
+    MAX_PAGE_SIZE,
     add_legacy_drug_fields,
     build_literature_variables,
-    count_clinical_reports,
     filter_none_values,
     flatten_mechanism_targets,
     select_fields,
@@ -77,9 +77,7 @@ class DrugAssociationsApi:
                                 name
                             }
                         }
-                        clinicalReports {
-                            trialOverallStatus
-                        }
+                        clinicalReportCount
                     }
                 }
             }
@@ -100,7 +98,6 @@ class DrugAssociationsApi:
                     disease = row.get("disease")
                     if isinstance(disease, dict):
                         disease.setdefault("maxClinicalStage", row.get("maxClinicalStage"))
-                        count_clinical_reports(row)
                         if "clinicalReportCount" in row:
                             disease.setdefault("clinicalReportCount", row["clinicalReportCount"])
                         rows.append(disease)
@@ -133,7 +130,8 @@ class DrugAssociationsApi:
         - `fields` (`Optional[List[str]]`): Optional dot-paths to filter the response payload.
 
         **Returns**
-        - `Dict[str, Any]`: `{"drug": {"id": str, "name": str, "linkedTargets": {"count": int, "rows": [{"id": str, "approvedSymbol": str, "approvedName": str, "biotype": str, "proteinIds": [...]}, ...]}}}`.
+        - `Dict[str, Any]`: `{"drug": {"id": str, "name": str, "linkedTargets": {"count": int, "rows": [{"id": str, "approvedSymbol": str, "approvedName": str, "biotype": str, "proteinIds": [...], "mechanismOfAction": str, "actionType": str, "curation": str}, ...]}}}`.
+          `curation` is `manual` (ChEMBL) or `electronic` (inferred upstream from trials and literature).
 
         **Errors**
         - Propagates GraphQL/network exceptions.
@@ -154,6 +152,7 @@ class DrugAssociationsApi:
                     rows {
                         mechanismOfAction
                         actionType
+                        curation
                         targets {
                             id
                             approvedSymbol
@@ -289,7 +288,7 @@ class DrugAssociationsApi:
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `chembl_id` (`str`): Drug identifier.
         - `threshold` (`Optional[float]`): Minimum similarity (0-1), default 0.5.
-        - `size` (`int`): Max similar drugs (default 10).
+        - `size` (`int`): Max similar drugs (default 10, at most 500).
         - `entity_names` (`Optional[List[str]]`): Entity types to include; defaults to `["drug"]`.
         - `additional_entity_ids` (`Optional[List[str]]`): Additional entity IDs for similarity context.
 
@@ -348,7 +347,7 @@ class DrugAssociationsApi:
             }
         }
         """
-        validated_size = validate_required_int(size, "size")
+        validated_size = validate_required_int(size, "size", maximum=MAX_PAGE_SIZE)
         variables = {
             "chemblId": chembl_id,
             "threshold": threshold,

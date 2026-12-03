@@ -6,7 +6,6 @@ from typing import Any, Dict, List, Optional
 from ...queries import OpenTargetsClient
 from ...utils import (
     add_legacy_drug_fields,
-    count_clinical_reports,
     flatten_mechanism_targets,
     select_fields,
 )
@@ -98,9 +97,7 @@ class DrugIdentityApi:
                             therapeuticAreas {id, name}
                         }
                         maxClinicalStage
-                        clinicalReports {
-                            trialOverallStatus
-                        }
+                        clinicalReportCount
                     }
                     count
                 }
@@ -111,8 +108,6 @@ class DrugIdentityApi:
         drug = result.get("drug")
         if isinstance(drug, dict):
             add_legacy_drug_fields(drug)
-            for row in (drug.get("indications") or {}).get("rows") or []:
-                count_clinical_reports(row)
             targets = flatten_mechanism_targets(
                 drug.get("mechanismsOfAction", {}).get("rows", [])
             )

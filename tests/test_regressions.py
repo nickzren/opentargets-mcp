@@ -9,6 +9,8 @@ from opentargets_mcp.exceptions import UpstreamQueryError, ValidationError
 from opentargets_mcp.queries import OpenTargetsClient
 from opentargets_mcp.settings import ServerSettings
 from opentargets_mcp.resolver import _best_hit, _best_hit_id
+from opentargets_mcp.tools.disease import DiseaseApi
+from opentargets_mcp.tools.drug import DrugApi
 from opentargets_mcp.tools.evidence import EvidenceApi
 from opentargets_mcp.tools.graphql import GraphqlApi
 from opentargets_mcp.tools.search import SearchApi
@@ -489,6 +491,7 @@ def test_flatten_mechanism_targets_deduplicates_and_copies_optional_fields():
         {
             "mechanismOfAction": "inhibits",
             "actionType": "INHIBITOR",
+            "curation": "electronic",
             "targets": [
                 {"id": "ENSG1", "approvedSymbol": "A"},
                 {"id": "ENSG2", "approvedSymbol": "B"},
@@ -507,6 +510,22 @@ def test_flatten_mechanism_targets_deduplicates_and_copies_optional_fields():
     assert targets[0]["approvedSymbol"] == "A"
     assert targets[0]["mechanismOfAction"] == "inhibits"
     assert targets[0]["actionType"] == "INHIBITOR"
+    assert targets[0]["curation"] == "electronic"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "tool, entity_id",
+    [
+        (SearchApi().get_similar_targets, "ENSG00000157764"),
+        (DiseaseApi().get_disease_similar_entities, "MONDO_0005105"),
+        (DrugApi().get_drug_similar_entities, "CHEMBL139"),
+    ],
+)
+async def test_similar_entity_tools_cap_size(tool, entity_id):
+    """Upstream answers an oversized page with an opaque "Query is too complex."."""
+    with pytest.raises(ValidationError, match="size must be <= 500."):
+        await tool(object(), entity_id, size=501)
 
 
 @pytest.mark.asyncio

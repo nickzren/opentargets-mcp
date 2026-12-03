@@ -35,7 +35,7 @@ from .tools.target import TargetApi
 from .tools.variant import VariantApi
 from .tools.workflows import WorkflowApi
 from .resolver import resolve_params
-from .utils import validate_required_int
+from .utils import MAX_PAGE_SIZE, validate_required_int
 
 __all__ = [
     "mcp",
@@ -49,7 +49,6 @@ __all__ = [
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
-MAX_PAGE_SIZE = 500
 
 
 # ---------------------------------------------------------------------------
@@ -111,7 +110,7 @@ mcp = FastMCP(
         "- Tools that accept `fields` trim payloads to dot-paths from the response root key "
         "(e.g., [\"target.approvedSymbol\"]).\n"
         "- Paging: tools take `page_index` >= 0 and `page_size` in [1, 500]; similar-entity "
-        "tools take `size`. Paged fields come back as `{count, rows}`.\n"
+        "tools take `size` in the same range. Paged fields come back as `{count, rows}`.\n"
         "- Check `count`, not just `rows`, before concluding something is absent.\n"
         "- Network failures and bad input return readable errors; retry network failures later.\n"
         "- If the Open Targets API rejects a query, the tool error text carries the upstream "
