@@ -285,8 +285,14 @@ async def test_graphql_schema_cache_is_scoped_by_base_url(monkeypatch):
         graphql_module, "build_client_schema", lambda introspection: introspection
     )
     monkeypatch.setattr(
-        graphql_module, "print_schema", lambda schema: schema["schema_text"]
+        graphql_module, "_schema_overview", lambda schema, _types: schema.schema_text
     )
+
+    class _FakeSchema:
+        type_map: dict = {}
+
+        def __init__(self, schema_text: str):
+            self.schema_text = schema_text
 
     class _FakeClient:
         def __init__(self, base_url: str, schema_text: str):
@@ -294,7 +300,7 @@ async def test_graphql_schema_cache_is_scoped_by_base_url(monkeypatch):
             self.schema_text = schema_text
 
         async def _query(self, _query_string):
-            return {"schema_text": self.schema_text}
+            return _FakeSchema(self.schema_text)
 
     api = GraphqlApi()
     schema_a = await api.graphql_schema(
