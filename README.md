@@ -72,7 +72,7 @@ Use names or IDs: gene symbols, disease and drug names, rsIDs, or Ensembl, MONDO
 | Workflow | `get_drug_repurposing_candidates` |
 | Raw GraphQL | `graphql_query`, `graphql_schema` |
 
-Many tools accept `fields` (dot-paths such as `["target.approvedSymbol"]`) to return only what you need. For anything the curated tools don't cover, use `graphql_query`.
+Many tools accept `fields` (dot-paths such as `["target.approvedSymbol"]`) to return only what you need. For anything the curated tools don't cover, use `graphql_query`; `graphql_schema` lists the schema's types, and returns the definitions of the ones you name.
 
 Evidence results include datasource IDs and PubMed references where available. Use `get_api_metadata` to record the Open Targets API and data release with your analysis. `clinicalReportCount` counts report records, not unique trials; use `graphql_query` for full reports.
 
@@ -165,6 +165,7 @@ Example scripts are in [`examples/`](https://github.com/nickzren/opentargets-mcp
 - **Evidence scope**: `get_target_disease_evidence` no longer takes `enable_indirect`, because the API always includes descendant diseases. `get_target_disease_biomarkers` keeps it and reads the Cancer Biomarkers datasource: rows are that datasource's flat fields (`diseaseId`, `biomarkerGeneticVariations`, `drugName` and so on), and `filteredCount`, `unfilteredCount` and `upstreamCount` are gone because `count` is now exact.
 - **Moved or renamed fields**: `adverseEvents.criticalValue` is `adverseEvents.stats.criticalValue`, and `adverseEvents` is `null` for a drug with no pharmacovigilance data. Literature `earliestPubYear` and `filteredCount` are replaced by `stats.earliestPubDate`. Expression `specificity_score` and `distribution_score` are `specificityScore` and `distributionScore`. Variant intervals carry the biosample name under `biosample`, and transcript consequences no longer have SIFT or PolyPhen predictions.
 - **Approval**: `isApproved` is true only at clinical stage `APPROVAL`; a Phase 4 trial no longer counts.
+- **Schema**: `graphql_schema` returns the root `Query` type and the names of every other type (about 13 KB); pass `type_names` for full definitions. The whole schema grew to about 225 KB and is no longer returned in one piece.
 - **Removed**: `get_gene_ontology_terms`, `get_disease_otar_projects` and `get_target_tep`, whose data the API no longer serves.
 
 ## License

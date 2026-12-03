@@ -170,6 +170,8 @@ _PARAM_DESCRIPTIONS = {
     "IDs change between Open Targets releases.",
     "category_id": 'Facet category from `categories[].name`, e.g. "GO:BP" or "Reactome".',
     "source_database": "Interaction source: intact, reactome, signor or string.",
+    "type_names": 'Schema types to define in full, e.g. ["Target", "Page"]; omit for the '
+    "root Query type and the list of type names.",
 }
 # Tool-specific wording where a shared name does not apply.
 _PARAM_DESCRIPTION_OVERRIDES = {
