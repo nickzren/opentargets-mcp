@@ -1,9 +1,10 @@
-"""Offline contract tests for evidence scope and the biomarker filter.
+"""Offline contract tests for evidence scope.
 
-Only Disease.evidences takes `enableIndirect`, and omitting it means indirect,
-so both tools must always send it and re-key the result to the `target`
-envelope. Live rows carry `biomarkers` dicts of empty lists, which must not
-count as biomarker annotations.
+Since Open Targets 26.12 the generic `evidences` query always includes rows
+annotated on descendant diseases and no longer takes `enableIndirect`; only
+the per-datasource `evidenceViews` do. So the general tool is indirect, and
+the biomarker tool reads the Cancer Biomarkers view, where direct-only is
+still the default. Both re-key the result to the `target` envelope.
 """
 
 import pytest
@@ -12,7 +13,6 @@ from opentargets_mcp.tools.evidence import EvidenceApi
 
 BRAF = "ENSG00000157764"
 MELANOMA = "MONDO_0005105"
-EMPTY_BIOMARKERS = {"geneticVariation": [], "geneExpression": []}
 
 
 class _RecordingClient:
@@ -25,38 +25,58 @@ class _RecordingClient:
         return self.response
 
 
-def _disease_evidences(rows, count=100):
-    return {"disease": {"evidences": {"count": count, "cursor": "next", "rows": rows}}}
+def _biomarker_views(rows, count):
+    return {
+        "disease": {"evidenceViews": {"cancerBiomarkers": {"count": count, "rows": rows}}}
+    }
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "method", ["get_target_disease_evidence", "get_target_disease_biomarkers"]
-)
-@pytest.mark.parametrize("enable_indirect", [False, True])
-async def test_evidence_tools_always_send_enable_indirect(method, enable_indirect):
-    client = _RecordingClient(_disease_evidences([]))
-    await getattr(EvidenceApi(), method)(
-        client, BRAF, MELANOMA, enable_indirect=enable_indirect
+async def test_evidence_is_indirect_and_keeps_target_envelope():
+    row = {"id": "ev1", "datasourceId": "eva", "disease": {"id": "MONDO_0005012"}}
+    client = _RecordingClient(
+        {"disease": {"evidences": {"count": 19128, "rows": [row]}}}
+    )
+
+    result = await EvidenceApi().get_target_disease_evidence(
+        client, BRAF, MELANOMA, page_index=2, page_size=5
     )
 
     query, variables = client.calls[0]
     assert "disease(efoId: $efoId)" in query
-    assert "enableIndirect: $enableIndirect" in query
-    assert variables["enableIndirect"] is enable_indirect
+    assert "enableIndirect" not in query
+    assert variables["pageIndex"] == 2
+    assert variables["pageSize"] == 5
+    assert result == {"target": {"evidences": {"count": 19128, "rows": [row]}}}
 
 
 @pytest.mark.asyncio
-async def test_evidence_defaults_to_direct_and_keeps_target_envelope():
-    row = {"id": "ev1", "datasourceId": "eva", "disease": {"id": MELANOMA}}
-    client = _RecordingClient(_disease_evidences([row], count=13540))
+@pytest.mark.parametrize(
+    "datasource_ids, sent", [(None, []), (["eva", "crispr"], ["eva", "crispr"])]
+)
+async def test_evidence_always_sends_a_datasource_list(datasource_ids, sent):
+    """Upstream rejects a null `datasourceIds`; an empty list means every source."""
+    client = _RecordingClient({"disease": {"evidences": {"count": 0, "rows": []}}})
+    await EvidenceApi().get_target_disease_evidence(
+        client, BRAF, MELANOMA, datasource_ids=datasource_ids
+    )
+    assert client.calls[0][1]["datasourceIds"] == sent
 
-    result = await EvidenceApi().get_target_disease_evidence(client, BRAF, MELANOMA)
 
-    assert client.calls[0][1]["enableIndirect"] is False
-    assert result == {
-        "target": {"evidences": {"count": 13540, "cursor": "next", "rows": [row]}}
-    }
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kwargs, sent", [({}, False), ({"enable_indirect": True}, True)])
+async def test_biomarkers_default_to_direct_and_send_the_scope(kwargs, sent):
+    row = {"id": "ev1", "biomarkerName": "BRAF V600E", "diseaseId": MELANOMA}
+    client = _RecordingClient(_biomarker_views([row], count=29))
+
+    result = await EvidenceApi().get_target_disease_biomarkers(
+        client, BRAF, MELANOMA, **kwargs
+    )
+
+    query, variables = client.calls[0]
+    assert "evidenceViews(ensemblIds: [$ensemblId], enableIndirect: $enableIndirect)" in query
+    assert variables["enableIndirect"] is sent
+    assert result == {"target": {"evidences": {"count": 29, "rows": [row]}}}
 
 
 @pytest.mark.asyncio
@@ -68,32 +88,3 @@ async def test_evidence_tools_return_null_target_for_unknown_disease(method):
         _RecordingClient({"disease": None}), BRAF, "MONDO_9999999"
     )
     assert result == {"target": None}
-
-
-@pytest.mark.asyncio
-async def test_biomarker_filter_drops_rows_with_only_empty_annotations():
-    rows = [
-        {"id": "empty", "biomarkers": EMPTY_BIOMARKERS, "biomarkerList": []},
-        {"id": "blank", "biomarkerName": "", "biomarkers": {}, "biomarkerList": None},
-        {
-            "id": "variant",
-            "biomarkers": {**EMPTY_BIOMARKERS, "geneticVariation": [{"id": "V600E"}]},
-            "biomarkerList": [],
-        },
-        {
-            "id": "listed",
-            "biomarkers": EMPTY_BIOMARKERS,
-            "biomarkerList": [{"name": "BRAF V600E"}],
-        },
-        {"id": "named", "biomarkerName": "BRAF V600E", "biomarkers": EMPTY_BIOMARKERS},
-    ]
-    client = _RecordingClient(_disease_evidences(rows, count=29))
-
-    result = await EvidenceApi().get_target_disease_biomarkers(client, BRAF, MELANOMA)
-
-    evidences = result["target"]["evidences"]
-    assert [row["id"] for row in evidences["rows"]] == ["variant", "listed", "named"]
-    assert evidences["count"] == evidences["filteredCount"] == 3
-    assert evidences["unfilteredCount"] == 5
-    assert evidences["upstreamCount"] == 29
-    assert evidences["cursor"] == "next"

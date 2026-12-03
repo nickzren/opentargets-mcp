@@ -11,7 +11,6 @@ TEST_DRUG_ID_VEMURAFENIB = "CHEMBL1229517"  # Vemurafenib
 TEST_DRUG_ID_OSIMERTINIB = "CHEMBL3353410"  # Osimertinib
 TEST_VARIANT_ID_1 = "1_154453788_C_T"
 TEST_STUDY_ID = "GCST90002357"  # Example GWAS study
-TEST_STUDY_LOCUS_ID = "GCST004131_1_109817651"  # Example credible set
 
 
 def pytest_collection_modifyitems(items):

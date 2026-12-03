@@ -462,24 +462,25 @@ def _known_drug_row(row_id, stage, drug_id, statuses):
             "drugType": "Small molecule",
             "maximumClinicalStage": stage,
             "description": None,
-            "drugWarnings": [],
+            "drugWarnings": {"count": 0, "rows": []},
         },
         "diseases": [{"diseaseFromSource": "x", "disease": {"id": "MONDO_1", "name": "d"}}],
         "clinicalReports": [_report(i, s) for i, s in enumerate(statuses)],
     }
 
 
-# Stage ties are broken only by report count, and the first report sets status.
+# In upstream order: by stage (WITHDRAWAL last), then report count. The first
+# report sets status.
 _KNOWN_DRUG_ROWS = {
     "ENSG_T1": [
-        _known_drug_row("r1", "APPROVAL", "CHEMBL_A", ["COMPLETED"]),
         _known_drug_row("r2", "APPROVAL", "CHEMBL_B", [None, "COMPLETED", "COMPLETED"]),
         _known_drug_row("r3", "APPROVAL", "CHEMBL_C", ["RECRUITING", "COMPLETED"]),
+        _known_drug_row("r1", "APPROVAL", "CHEMBL_A", ["COMPLETED"]),
         _known_drug_row("r4", "PHASE_2", "CHEMBL_D", ["COMPLETED"] * 9),
     ],
     "ENSG_T2": [
-        _known_drug_row("r5", "PHASE_3", "CHEMBL_A", []),
         _known_drug_row("r6", "PHASE_3", "CHEMBL_E", ["TERMINATED", "COMPLETED", None, "COMPLETED"]),
+        _known_drug_row("r5", "PHASE_3", "CHEMBL_A", []),
         _known_drug_row("r7", "WITHDRAWAL", "CHEMBL_C", ["WITHDRAWN"]),
     ],
 }
@@ -497,83 +498,95 @@ class _UpstreamClient:
             return {"disease": {"id": "MONDO_1", "name": "d", "associatedTargets": {"count": 2, "rows": rows}}}
         if "query TargetKnownDrugs" in query:
             rows = copy.deepcopy(_KNOWN_DRUG_ROWS[variables["ensemblId"]])
-            return {"target": {"drugAndClinicalCandidates": {"count": len(rows), "rows": rows}}}
+            start = variables["pageIndex"] * variables["pageSize"]
+            page = rows[start : start + variables["pageSize"]]
+            return {"target": {"drugAndClinicalCandidates": {"count": len(rows), "rows": page}}}
         raise AssertionError(query)
 
 
-# Frozen from 0.6.1: the clinical-report payload change must not alter it.
+# Frozen output. Since Open Targets 26.12 upstream orders and pages the rows, so
+# each target contributes its first two rows in upstream order.
 _EXPECTED_REPURPOSING = {'candidates': [{'bestAssociationScore': 0.9,
-                     'bestPhase': 4,
-                     'drug': {'drugType': 'Small molecule',
-                              'id': 'CHEMBL_C',
-                              'isApproved': True,
-                              'maximumClinicalStage': 'APPROVAL',
-                              'maximumClinicalTrialPhase': 4,
-                              'name': 'chembl_c'},
-                     'supportingTargetCount': 2,
-                     'supportingTargets': [{'associationScore': 0.9,
-                                            'maxClinicalStage': 'APPROVAL',
-                                            'mechanismOfAction': None,
-                                            'phase': 4,
-                                            'status': 'RECRUITING',
-                                            'targetId': 'ENSG_T1',
-                                            'targetSymbol': 'T1'},
-                                           {'associationScore': 0.5,
-                                            'maxClinicalStage': 'WITHDRAWAL',
-                                            'mechanismOfAction': None,
-                                            'phase': 0,
-                                            'status': 'WITHDRAWN',
-                                            'targetId': 'ENSG_T2',
-                                            'targetSymbol': 'T2'}]},
-                    {'bestAssociationScore': 0.9,
-                     'bestPhase': 4,
-                     'drug': {'drugType': 'Small molecule',
-                              'id': 'CHEMBL_B',
-                              'isApproved': True,
-                              'maximumClinicalStage': 'APPROVAL',
-                              'maximumClinicalTrialPhase': 4,
-                              'name': 'chembl_b'},
-                     'supportingTargetCount': 1,
-                     'supportingTargets': [{'associationScore': 0.9,
-                                            'maxClinicalStage': 'APPROVAL',
-                                            'mechanismOfAction': None,
-                                            'phase': 4,
-                                            'status': None,
-                                            'targetId': 'ENSG_T1',
-                                            'targetSymbol': 'T1'}]},
-                    {'bestAssociationScore': 0.5,
-                     'bestPhase': 3,
-                     'drug': {'drugType': 'Small molecule',
-                              'id': 'CHEMBL_E',
-                              'isApproved': False,
-                              'maximumClinicalStage': 'PHASE_3',
-                              'maximumClinicalTrialPhase': 3,
-                              'name': 'chembl_e'},
-                     'supportingTargetCount': 1,
-                     'supportingTargets': [{'associationScore': 0.5,
-                                            'maxClinicalStage': 'PHASE_3',
-                                            'mechanismOfAction': None,
-                                            'phase': 3,
-                                            'status': 'TERMINATED',
-                                            'targetId': 'ENSG_T2',
-                                            'targetSymbol': 'T2'}]}],
-     'disease': {'id': 'MONDO_1', 'name': 'd'},
-     'summary': {'filters': {'approvedOnly': False,
-                             'minAssociationScore': 0.2,
-                             'minClinicalPhase': 0},
-                 'targetsEvaluated': 2,
-                 'targetsFailedDrugLookup': 0,
-                 'targetsPassedScoreFilter': 2,
-                 'targetsWithKnownDrugs': 2,
-                 'uniqueDrugCandidates': 3},
-     'targets': [{'association_score': 0.9,
-                  'target_id': 'ENSG_T1',
-                  'target_name': 'one',
-                  'target_symbol': 'T1'},
-                 {'association_score': 0.5,
-                  'target_id': 'ENSG_T2',
-                  'target_name': 'two',
-                  'target_symbol': 'T2'}]}
+                 'bestPhase': 4,
+                 'drug': {'drugType': 'Small molecule',
+                          'id': 'CHEMBL_B',
+                          'isApproved': True,
+                          'maximumClinicalStage': 'APPROVAL',
+                          'maximumClinicalTrialPhase': 4,
+                          'name': 'chembl_b'},
+                 'supportingTargetCount': 1,
+                 'supportingTargets': [{'associationScore': 0.9,
+                                        'maxClinicalStage': 'APPROVAL',
+                                        'mechanismOfAction': None,
+                                        'phase': 4,
+                                        'status': None,
+                                        'targetId': 'ENSG_T1',
+                                        'targetSymbol': 'T1'}]},
+                {'bestAssociationScore': 0.9,
+                 'bestPhase': 4,
+                 'drug': {'drugType': 'Small molecule',
+                          'id': 'CHEMBL_C',
+                          'isApproved': True,
+                          'maximumClinicalStage': 'APPROVAL',
+                          'maximumClinicalTrialPhase': 4,
+                          'name': 'chembl_c'},
+                 'supportingTargetCount': 1,
+                 'supportingTargets': [{'associationScore': 0.9,
+                                        'maxClinicalStage': 'APPROVAL',
+                                        'mechanismOfAction': None,
+                                        'phase': 4,
+                                        'status': 'RECRUITING',
+                                        'targetId': 'ENSG_T1',
+                                        'targetSymbol': 'T1'}]},
+                {'bestAssociationScore': 0.5,
+                 'bestPhase': 3,
+                 'drug': {'drugType': 'Small molecule',
+                          'id': 'CHEMBL_E',
+                          'isApproved': False,
+                          'maximumClinicalStage': 'PHASE_3',
+                          'maximumClinicalTrialPhase': 3,
+                          'name': 'chembl_e'},
+                 'supportingTargetCount': 1,
+                 'supportingTargets': [{'associationScore': 0.5,
+                                        'maxClinicalStage': 'PHASE_3',
+                                        'mechanismOfAction': None,
+                                        'phase': 3,
+                                        'status': 'TERMINATED',
+                                        'targetId': 'ENSG_T2',
+                                        'targetSymbol': 'T2'}]},
+                {'bestAssociationScore': 0.5,
+                 'bestPhase': 3,
+                 'drug': {'drugType': 'Small molecule',
+                          'id': 'CHEMBL_A',
+                          'isApproved': False,
+                          'maximumClinicalStage': 'PHASE_3',
+                          'maximumClinicalTrialPhase': 3,
+                          'name': 'chembl_a'},
+                 'supportingTargetCount': 1,
+                 'supportingTargets': [{'associationScore': 0.5,
+                                        'maxClinicalStage': 'PHASE_3',
+                                        'mechanismOfAction': None,
+                                        'phase': 3,
+                                        'status': None,
+                                        'targetId': 'ENSG_T2',
+                                        'targetSymbol': 'T2'}]}],
+ 'disease': {'id': 'MONDO_1', 'name': 'd'},
+ 'summary': {'filters': {'approvedOnly': False,
+                         'minAssociationScore': 0.2,
+                         'minClinicalPhase': 0},
+             'targetsEvaluated': 2,
+             'targetsFailedDrugLookup': 0,
+             'targetsPassedScoreFilter': 2,
+             'targetsWithKnownDrugs': 2,
+             'uniqueDrugCandidates': 4},
+ 'targets': [{'association_score': 0.9,
+              'target_id': 'ENSG_T1',
+              'target_name': 'one',
+              'target_symbol': 'T1'},
+             {'association_score': 0.5,
+              'target_id': 'ENSG_T2',
+              'target_name': 'two',
+              'target_symbol': 'T2'}]}
 
 
 @pytest.mark.asyncio
@@ -582,3 +595,14 @@ async def test_repurposing_output_unchanged_by_report_counts():
         _UpstreamClient(), "MONDO_1", max_drugs_per_target=2, min_clinical_phase=0
     )
     assert result == _EXPECTED_REPURPOSING
+
+
+@pytest.mark.asyncio
+async def test_repurposing_workflow_runs_against_the_live_api(client):
+    result = await WorkflowApi().get_drug_repurposing_candidates(
+        client, "MONDO_0005105", max_targets=5, max_drugs_per_target=5
+    )
+    assert result["disease"]["id"] == "MONDO_0005105"
+    assert result["summary"]["targetsFailedDrugLookup"] == 0
+    assert result["candidates"], "melanoma's top targets have known drugs"
+    assert any(candidate["drug"]["isApproved"] for candidate in result["candidates"])

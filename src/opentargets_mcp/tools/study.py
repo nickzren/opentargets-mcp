@@ -3,6 +3,7 @@
 Defines API methods and MCP tools related to 'Study' entities in Open Targets.
 """
 from typing import Any, Dict, List, Optional
+from ..exceptions import ValidationError
 from ..queries import OpenTargetsClient
 from ..utils import select_fields
 
@@ -80,7 +81,7 @@ class StudyApi:
                     ancestry
                     sampleSize
                 }
-                sumstatQCValues {
+                sumstatQCValues: SumstatQCValues {
                     QCCheckName
                     QCCheckValue
                 }
@@ -157,15 +158,15 @@ class StudyApi:
         graphql_query = """
         query StudiesByDisease(
             $diseaseIds: [String!],
-            $enableIndirect: Boolean,
-            $studyId: String,
+            $enableIndirect: Boolean!,
+            $studyIds: [String!],
             $pageIndex: Int!,
             $pageSize: Int!
         ) {
             studies(
                 diseaseIds: $diseaseIds,
                 enableIndirect: $enableIndirect,
-                studyId: $studyId,
+                studyIds: $studyIds,
                 page: {index: $pageIndex, size: $pageSize}
             ) {
                 count
@@ -200,7 +201,7 @@ class StudyApi:
             "pageSize": page_size,
         }
         if study_id is not None:
-            variables["studyId"] = study_id
+            variables["studyIds"] = [study_id]
         result = await client._query(graphql_query, variables)
         return select_fields(result, fields)
 
@@ -231,7 +232,9 @@ class StudyApi:
         - `fields` (`Optional[List[str]]`): Optional dot-paths to filter the response payload.
 
         **Returns**
-        - `Dict[str, Any]`: `{"study": {"id": str, "credibleSets": {"count": int, "rows": [{"studyLocusId": str, "credibleSetIndex": int, "variant": {...}, "locus": {...}}, ...]}}}`.
+        - `Dict[str, Any]`: `{"study": {"id": str, "credibleSets": {"count": int, "rows": [{"credibleSetId": str, "confidence": int, "leadVariant": {...}, "locus": {...}}, ...]}}}`.
+          `confidence` runs from 1 (PICS from a top hit) to 4 (SuSiE with in-sample LD); `logBayesFactor` is a natural log.
+          Credible set IDs change between Open Targets releases.
 
         **Errors**
         - GraphQL/network exceptions propagate via the client.
@@ -240,7 +243,7 @@ class StudyApi:
         ```python
         study_api = StudyApi()
         credible = await study_api.get_study_credible_sets(client, "GCST90002357", page_size=3)
-        print(credible["study"]["credibleSets"]["rows"][0]["studyLocusId"])
+        print(credible["study"]["credibleSets"]["rows"][0]["credibleSetId"])
         ```
         """
         graphql_query = """
@@ -252,27 +255,24 @@ class StudyApi:
                 credibleSets(page: {index: $pageIndex, size: $pageSize}) {
                     count
                     rows {
-                        studyLocusId
+                        credibleSetId
                         studyId
                         chromosome
-                        position
-                        region
+                        leadPosition
                         locusStart
                         locusEnd
-                        credibleSetIndex
-                        credibleSetlog10BF
-                        finemappingMethod
+                        logBayesFactor
+                        fineMappingMethod
                         purityMeanR2
                         purityMinR2
-                        zScore
-                        beta
-                        standardError
-                        pValueMantissa
-                        pValueExponent
-                        effectAlleleFrequencyFromSource
-                        confidence # <- This line is corrected
-                        variant {
-                            id
+                        leadBeta
+                        leadStandardError
+                        leadPValueMantissa
+                        leadPValueExponent
+                        leadEffectAlleleFrequency
+                        confidence
+                        leadVariant {
+                            id: variantId
                             rsIds
                             referenceAllele
                             alternateAllele
@@ -280,17 +280,15 @@ class StudyApi:
                         locus(page: {index: 0, size: 5}) {
                             count
                             rows {
-                                is95CredibleSet
-                                is99CredibleSet
                                 posteriorProbability
-                                logBF
+                                logBayesFactor
                                 pValueMantissa
                                 pValueExponent
-                                beta
-                                standardError
+                                reportedBeta
+                                reportedStandardError
                                 r2Overall
                                 variant {
-                                    id
+                                    id: variantId
                                     rsIds
                                 }
                             }
@@ -306,8 +304,8 @@ class StudyApi:
         )
         return select_fields(result, fields)
 
-    async def get_credible_set_by_id(self, client: OpenTargetsClient, study_locus_id: str) -> Dict[str, Any]:
-        """Fetch detailed information for a specific study locus credible set.
+    async def get_credible_set_by_id(self, client: OpenTargetsClient, credible_set_id: str) -> Dict[str, Any]:
+        """Fetch detailed information for a specific credible set.
 
         **When to use**
         - Drill into a single credible set returned from pagination results
@@ -319,10 +317,11 @@ class StudyApi:
 
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
-        - `study_locus_id` (`str`): Identifier such as `"GCST90002357_chr7:140419283-140624564"`.
+        - `credible_set_id` (`str`): `credibleSetId` from credible-set results, such as `"f238aa70f580318463983b7b351e6a39"`. IDs change between Open Targets releases.
 
         **Returns**
-        - `Dict[str, Any]`: `{"credibleSet": {"studyLocusId": str, "studyId": str, "confidence": float, "variant": {...}, "l2GPredictions": {...}, ...}}`.
+        - `Dict[str, Any]`: `{"credibleSet": {"credibleSetId": str, "studyId": str, "confidence": int, "leadVariant": {...}, "l2GPredictions": {...}, ...}}`; `{"credibleSet": null}` for an unknown ID.
+          For a molecular QTL credible set the gene is `study.target`.
 
         **Errors**
         - GraphQL/network exceptions bubble up.
@@ -330,43 +329,43 @@ class StudyApi:
         **Example**
         ```python
         study_api = StudyApi()
-        locus = await study_api.get_credible_set_by_id(client, "GCST90002357_chr7:140419283-140624564")
-        print(locus["credibleSet"]["variant"]["id"])
+        locus = await study_api.get_credible_set_by_id(client, "f238aa70f580318463983b7b351e6a39")
+        print(locus["credibleSet"]["leadVariant"]["id"])
         ```
         """
         graphql_query = """
-        query CredibleSetById($studyLocusId: String!) {
-            credibleSet(studyLocusId: $studyLocusId) {
-                studyLocusId
+        query CredibleSetById($credibleSetId: String!) {
+            credibleSet(credibleSetId: $credibleSetId) {
+                credibleSetId
                 studyId
                 studyType
                 chromosome
-                position
-                region
+                leadPosition
                 locusStart
                 locusEnd
-                credibleSetIndex
-                credibleSetlog10BF
-                finemappingMethod
+                logBayesFactor
+                fineMappingMethod
                 confidence
                 purityMeanR2
                 purityMinR2
-                zScore
-                beta
-                standardError
-                pValueMantissa
-                pValueExponent
-                effectAlleleFrequencyFromSource
-                qtlGeneId
+                leadBeta
+                leadStandardError
+                leadPValueMantissa
+                leadPValueExponent
+                leadEffectAlleleFrequency
                 isTransQtl
                 study {
                     id
                     traitFromSource
                     pubmedId
                     publicationFirstAuthor
+                    target {
+                        id
+                        approvedSymbol
+                    }
                 }
-                variant {
-                    id
+                leadVariant {
+                    id: variantId
                     rsIds
                     referenceAllele
                     alternateAllele
@@ -378,7 +377,7 @@ class StudyApi:
                 l2GPredictions(page: {index: 0, size: 10}) {
                     count
                     rows {
-                        studyLocusId
+                        credibleSetId
                         score
                         shapBaseValue
                         target {
@@ -395,12 +394,12 @@ class StudyApi:
             }
         }
         """
-        return await client._query(graphql_query, {"studyLocusId": study_locus_id})
+        return await client._query(graphql_query, {"credibleSetId": credible_set_id})
 
     async def get_credible_set_colocalisation(
         self,
         client: OpenTargetsClient,
-        study_locus_id: str,
+        credible_set_id: str,
         page_index: int = 0,
         page_size: int = 10
     ) -> Dict[str, Any]:
@@ -417,12 +416,12 @@ class StudyApi:
 
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
-        - `study_locus_id` (`str`): Credible set identifier.
+        - `credible_set_id` (`str`): `credibleSetId` from credible-set results.
         - `page_index` (`int`): Zero-based page (default 0).
         - `page_size` (`int`): Number of colocalisation rows per page (default 10).
 
         **Returns**
-        - `Dict[str, Any]`: `{"credibleSet": {"studyLocusId": str, "colocalisation": {"count": int, "rows": [{"colocalisationMethod": str, "h4": float, "otherStudyLocus": {...}}, ...]}}}`.
+        - `Dict[str, Any]`: `{"credibleSet": {"credibleSetId": str, "colocalisation": {"count": int, "rows": [{"colocalisationMethod": str, "h4": float, "otherCredibleSet": {...}}, ...]}}}`, across every study type.
 
         **Errors**
         - GraphQL/network exceptions bubble up.
@@ -430,31 +429,34 @@ class StudyApi:
         **Example**
         ```python
         study_api = StudyApi()
-        coloc = await study_api.get_credible_set_colocalisation(client, "GCST90002357_1_154453788_C_T")
+        coloc = await study_api.get_credible_set_colocalisation(client, "f238aa70f580318463983b7b351e6a39")
         for row in coloc["credibleSet"]["colocalisation"]["rows"]:
             print(row["colocalisationMethod"], row["h4"])
         ```
         """
         graphql_query = """
-        query CredibleSetColocalisation($studyLocusId: String!, $pageIndex: Int!, $pageSize: Int!) {
-            credibleSet(studyLocusId: $studyLocusId) {
-                studyLocusId
+        query CredibleSetColocalisation($credibleSetId: String!, $pageIndex: Int!, $pageSize: Int!) {
+            credibleSet(credibleSetId: $credibleSetId) {
+                credibleSetId
                 studyId
                 studyType
                 chromosome
-                position
-                variant {
-                    id
+                leadPosition
+                leadVariant {
+                    id: variantId
                     rsIds
                 }
                 study {
                     id
                     traitFromSource
                 }
-                colocalisation(page: {index: $pageIndex, size: $pageSize}) {
+                colocalisation(
+                    filter: {studyTypes: [gwas, eqtl, pqtl, sqtl, tuqtl, sceqtl, scpqtl, scsqtl, sctuqtl]},
+                    page: {index: $pageIndex, size: $pageSize}
+                ) {
                     count
                     rows {
-                        studyLocusId
+                        credibleSetId
                         rightStudyType
                         chromosome
                         colocalisationMethod
@@ -463,12 +465,12 @@ class StudyApi:
                         h4
                         clpp
                         betaRatioSignAverage
-                        otherStudyLocus {
-                            studyLocusId
+                        otherCredibleSet {
+                            credibleSetId
                             studyId
                             studyType
-                            variant {
-                                id
+                            leadVariant {
+                                id: variantId
                                 rsIds
                             }
                             study {
@@ -490,7 +492,7 @@ class StudyApi:
         }
         """
         return await client._query(graphql_query, {
-            "studyLocusId": study_locus_id,
+            "credibleSetId": credible_set_id,
             "pageIndex": page_index,
             "pageSize": page_size
         })
@@ -498,7 +500,7 @@ class StudyApi:
     async def get_credible_sets(
         self,
         client: OpenTargetsClient,
-        study_locus_ids: Optional[List[str]] = None,
+        credible_set_ids: Optional[List[str]] = None,
         study_ids: Optional[List[str]] = None,
         variant_ids: Optional[List[str]] = None,
         study_types: Optional[List[str]] = None,
@@ -507,32 +509,36 @@ class StudyApi:
         page_size: int = 10,
         fields: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
-        """Query credible sets with flexible filtering options.
+        """Look up credible sets by ID, or list them for one study or one variant.
 
         **When to use**
-        - Search credible sets by multiple criteria (study IDs, variant IDs, regions)
-        - Filter by study type (gwas, eqtl, pqtl, sqtl, tuqtl, sceqtl)
-        - Query by genomic region for positional analyses
+        - Fetch several credible sets by `credibleSetId` in one call
+        - List the credible sets of one study, or those containing one variant
+        - Filter a variant's credible sets by study type (gwas, eqtl, pqtl, sqtl, tuqtl, sceqtl)
 
         **When not to use**
-        - Fetching a single credible set by ID (use `get_credible_set_by_id`)
-        - Listing credible sets for a specific study (use `get_study_credible_sets`)
+        - Fetching a single credible set with its L2G predictions (use `get_credible_set_by_id`)
+        - Positional searches: the Open Targets API no longer filters credible sets by region
 
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
-        - `study_locus_ids` (`Optional[List[str]]`): Filter by specific credible set IDs.
-        - `study_ids` (`Optional[List[str]]`): Filter by study identifiers.
-        - `variant_ids` (`Optional[List[str]]`): Filter by variant identifiers.
-        - `study_types` (`Optional[List[str]]`): Filter by study type (e.g., `["gwas", "eqtl"]`).
-        - `regions` (`Optional[List[str]]`): Filter by genomic regions (e.g., `["1:154000000-155000000"]`).
+        - `credible_set_ids` (`Optional[List[str]]`): Credible set IDs to fetch.
+        - `study_ids` (`Optional[List[str]]`): One study whose credible sets to list.
+        - `variant_ids` (`Optional[List[str]]`): One variant whose credible sets to list.
+        - `study_types` (`Optional[List[str]]`): With `variant_ids`, keep these study types (e.g., `["gwas", "eqtl"]`).
+        - `regions` (`Optional[List[str]]`): No longer supported; raises `ValidationError` if set.
         - `page_index` (`int`): Zero-based page (default 0).
         - `page_size` (`int`): Number of rows per page (default 10).
         - `fields` (`Optional[List[str]]`): Optional dot-paths to filter the response payload.
 
         **Returns**
-        - `Dict[str, Any]`: `{"credibleSets": {"count": int, "rows": [{"studyLocusId": str, "studyId": str, "variant": {...}, ...}]}}`.
+        - `Dict[str, Any]`: `{"credibleSets": {"count": int, "rows": [{"credibleSetId": str, "studyId": str, "leadVariant": {...}, ...}]}}`;
+          `{"credibleSets": null}` for an unknown study or variant.
 
         **Errors**
+        - `ValidationError` unless exactly one of `credible_set_ids`, `study_ids` (one ID) or
+          `variant_ids` (one ID) is given, or if `study_types` is set without `variant_ids`:
+          the Open Targets API offers no other credible-set filters.
         - GraphQL/network exceptions propagate.
 
         **Example**
@@ -549,79 +555,117 @@ class StudyApi:
         """
         graphql_query = """
         query CredibleSets(
-            $studyLocusIds: [String!],
-            $studyIds: [String!],
-            $variantIds: [String!],
-            $studyTypes: [StudyTypeEnum!],
-            $regions: [String!],
+            $credibleSetIds: [String!]!,
+            $studyId: String!,
+            $variantId: String!,
+            $studyTypes: [StudyType!],
+            $byIds: Boolean!,
+            $byStudy: Boolean!,
+            $byVariant: Boolean!,
             $pageIndex: Int!,
             $pageSize: Int!
         ) {
             credibleSets(
-                studyLocusIds: $studyLocusIds,
-                studyIds: $studyIds,
-                variantIds: $variantIds,
-                studyTypes: $studyTypes,
-                regions: $regions,
+                credibleSetIds: $credibleSetIds,
                 page: {index: $pageIndex, size: $pageSize}
-            ) {
-                count
-                rows {
-                    studyLocusId
-                    studyId
-                    studyType
+            ) @include(if: $byIds) {
+                ...CredibleSetRows
+            }
+            study(studyId: $studyId) @include(if: $byStudy) {
+                credibleSets(page: {index: $pageIndex, size: $pageSize}) {
+                    ...CredibleSetRows
+                }
+            }
+            variant(variantId: $variantId) @include(if: $byVariant) {
+                credibleSets(
+                    filter: {studyTypes: $studyTypes},
+                    page: {index: $pageIndex, size: $pageSize}
+                ) {
+                    ...CredibleSetRows
+                }
+            }
+        }
+
+        fragment CredibleSetRows on CredibleSetPage {
+            count
+            rows {
+                credibleSetId
+                studyId
+                studyType
+                chromosome
+                leadPosition
+                locusStart
+                locusEnd
+                leadBeta
+                leadPValueMantissa
+                leadPValueExponent
+                leadStandardError
+                logBayesFactor
+                fineMappingMethod
+                confidence
+                purityMeanR2
+                purityMinR2
+                leadEffectAlleleFrequency
+                leadSampleSize
+                qualityControls
+                leadVariant {
+                    id: variantId
+                    rsIds
                     chromosome
                     position
-                    region
-                    locusStart
-                    locusEnd
-                    beta
-                    zScore
-                    pValueMantissa
-                    pValueExponent
-                    standardError
-                    credibleSetIndex
-                    credibleSetlog10BF
-                    finemappingMethod
-                    confidence
-                    purityMeanR2
-                    purityMinR2
-                    effectAlleleFrequencyFromSource
-                    sampleSize
-                    qualityControls
-                    variant {
+                }
+                study {
+                    id
+                    traitFromSource
+                    studyType
+                    pubmedId
+                    publicationFirstAuthor
+                    target {
                         id
-                        rsIds
-                        chromosome
-                        position
-                    }
-                    study {
-                        id
-                        traitFromSource
-                        studyType
-                        pubmedId
-                        publicationFirstAuthor
-                        target {
-                            id
-                            approvedSymbol
-                        }
+                        approvedSymbol
                     }
                 }
             }
         }
         """
+        if regions:
+            raise ValidationError(
+                "regions is no longer supported: the Open Targets API does not filter "
+                "credible sets by region. Pass variant_ids, study_ids or credible_set_ids."
+            )
+        selectors = {
+            "credible_set_ids": credible_set_ids,
+            "study_ids": study_ids,
+            "variant_ids": variant_ids,
+        }
+        given = [name for name, ids in selectors.items() if ids]
+        if len(given) != 1:
+            raise ValidationError(
+                "Pass exactly one of credible_set_ids, study_ids or variant_ids; "
+                "the Open Targets API cannot combine them."
+            )
+        selector = given[0]
+        if selector != "credible_set_ids" and len(selectors[selector]) != 1:
+            raise ValidationError(
+                f"{selector} takes one ID per call; the Open Targets API lists credible "
+                "sets for a single study or variant."
+            )
+        if study_types and selector != "variant_ids":
+            raise ValidationError("study_types only filters a variant's credible sets (variant_ids).")
+
         variables: Dict[str, Any] = {
+            "credibleSetIds": credible_set_ids or [],
+            "studyId": (study_ids or [""])[0],
+            "variantId": (variant_ids or [""])[0],
+            "studyTypes": study_types,
+            "byIds": selector == "credible_set_ids",
+            "byStudy": selector == "study_ids",
+            "byVariant": selector == "variant_ids",
             "pageIndex": page_index,
             "pageSize": page_size,
         }
-        for key, val in [
-            ("studyLocusIds", study_locus_ids),
-            ("studyIds", study_ids),
-            ("variantIds", variant_ids),
-            ("studyTypes", study_types),
-            ("regions", regions),
-        ]:
-            if val is not None:
-                variables[key] = val
         result = await client._query(graphql_query, variables)
+        if selector != "credible_set_ids":
+            parent = result.get("study" if selector == "study_ids" else "variant")
+            result = {"credibleSets": (parent or {}).get("credibleSets")}
         return select_fields(result, fields)

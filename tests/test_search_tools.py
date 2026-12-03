@@ -94,7 +94,7 @@ class TestSearchTools:
         result = await self.search_api.get_similar_targets(
             client, TEST_TARGET_ID_BRAF, size=3, entity_names=["disease", "drug"]
         )
-        objects = [row["object"] for row in result["target"]["similarEntities"]]
+        objects = [row["object"] for row in result["target"]["similarEntities"]["rows"]]
         assert objects, "BRAF has known similar diseases and drugs"
         assert all(obj["__typename"] in {"Disease", "Drug"} for obj in objects)
         assert all(obj.get("id") and obj.get("name") for obj in objects)
@@ -130,3 +130,20 @@ class TestSearchTools:
             assert result["search"]["hits"][0]["entity"] == "study"
             obj = result["search"]["hits"][0].get("object", {})
             assert "studyType" in obj or "traitFromSource" in obj
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "entity_names, sent", [(None, ["target", "disease"]), (["disease"], ["disease"])]
+)
+async def test_search_facets_defaults_to_the_entities_that_have_facets(entity_names, sent):
+    """Upstream rejects any facet entity other than target and disease."""
+    captured = {}
+
+    class _RecordingClient:
+        async def _query(self, _query, variables=None):
+            captured.update(variables or {})
+            return {"facets": {"total": 0, "categories": [], "hits": []}}
+
+    await SearchApi().search_facets(_RecordingClient(), "BRAF", entity_names=entity_names)
+    assert captured["entityNames"] == sent

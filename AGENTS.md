@@ -3,7 +3,7 @@
 Brief for AI coding agents (Claude Code, Codex) working in this repo or routing biomedical questions through it.
 
 ## What this server is
-MCP server wrapping the Open Targets Platform GraphQL API. ~68 tools across target, disease, drug, evidence, variant, study, and cross-entity workflows.
+MCP server wrapping the Open Targets Platform GraphQL API. ~65 tools across target, disease, drug, evidence, variant, study, and cross-entity workflows.
 
 ## Run locally (stdio)
 ```bash
@@ -27,11 +27,14 @@ Prefer over other servers when the question needs **scored target–disease evid
 - Pass names or IDs directly; tools auto-resolve names to canonical IDs. Use `search_entities` (returns `search.triples`) when a name fails to resolve or is ambiguous.
 - Use `fields` (dot-paths) on core domain tools to trim payload — large responses are common.
 - Use `graphql_batch_query` for many-variable lookups; reserve `graphql_query` / `graphql_schema` for edge cases not covered by curated tools.
-- Pagination guardrails: `page_index >= 0`, `page_size 1..500`.
+- Pagination guardrails: `page_index >= 0`, `page_size 1..500`. Paged fields return `{count, rows}`; `count` is the upstream total.
 
 ## Pitfalls
 - **Strict ID resolution**: unresolved names raise; ambiguous names raise an error listing candidates.
 - **Token cost**: omitting `fields` returns the full GraphQL shape — easy to blow context.
+- **Evidence scope**: target–disease evidence includes rows annotated on descendant diseases; each row's `disease` is the term it was annotated on. Only `get_target_disease_biomarkers` can exclude them.
+- **Credible set IDs** change between Open Targets releases; re-fetch them from a study or variant instead of storing them.
+- **Query complexity**: upstream rejects large nested pages (about 500 rows × 50 nested rows) with "Query is too complex."
 - **Rate limits**: `OPEN_TARGETS_RATE_LIMIT_RPS` throttles incoming MCP requests, not upstream Open Targets requests; one tool call can issue many upstream requests (at most 20 concurrent).
 - Variant IDs resolve automatically: canonical OT IDs (e.g. `1_55039839_C_T`), rsIDs and `chr`/colon notation. An rsID with several alleles raises an error listing them.
 

@@ -3,7 +3,6 @@
 Defines API methods and MCP tools related to 'Disease' entities in Open Targets.
 """
 from typing import Any, Dict, List, Optional
-from ..exceptions import ValidationError
 from ..queries import OpenTargetsClient
 from ..utils import (
     build_literature_variables,
@@ -147,9 +146,8 @@ class DiseaseApi:
         self,
         client: OpenTargetsClient,
         efo_id: str,
-        size: int = 10,
-        cursor: Optional[str] = None,
-        free_text_query: Optional[str] = None,
+        page_index: int = 0,
+        page_size: int = 10,
     ) -> Dict[str, Any]:
         """Retrieve drugs with investigational or approved indications for a disease, ordered by clinical stage, then clinical report count (a display heuristic, not an evidence ranking). `clinicalReportCount` counts report records, not unique trials; use `graphql_query` for full reports.
 
@@ -165,38 +163,35 @@ class DiseaseApi:
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `efo_id` (`str`): Disease identifier such as `"MONDO_0005105"`.
-        - `size` (`int`): Number of drug rows to return (default 10).
-        - `cursor` (`Optional[str]`): Not supported; raises `ValidationError` if set.
-        - `free_text_query` (`Optional[str]`): Not supported; raises `ValidationError` if set.
+        - `page_index` (`int`): Zero-based page (default 0).
+        - `page_size` (`int`): Drug rows per page (default 10).
 
         **Returns**
         - `Dict[str, Any]`: `{"disease": {"id": str, "name": str, "knownDrugs": {"count": int, "rows": [{"drug": {...}, "phase": int, "status": str, "clinicalReportCount": int, ...}]}}}`.
           `count` is the upstream total, which may exceed `len(rows)`.
-          Rows are sorted before `size` applies by stage (WITHDRAWAL ranks with
-          APPROVAL), then clinical report count, then row `id`.
+          Upstream orders rows by stage (PHASE_4, APPROVAL, PHASE_3 down to
+          PHASE_1, with WITHDRAWAL last), then clinical report count.
           `status` is the first clinical report's `trialOverallStatus`.
           `clinicalReportCount` replaces the report list; use `graphql_query`
           for full clinical reports.
 
         **Errors**
-        - `ValidationError` if `cursor` or `free_text_query` is supplied: the
-          Open Targets API exposes no paging or filtering arguments on this field.
         - GraphQL/network exceptions propagate via the client.
 
         **Example**
         ```python
         disease_api = DiseaseApi()
-        drugs = await disease_api.get_disease_known_drugs(client, "MONDO_0005105", size=5)
+        drugs = await disease_api.get_disease_known_drugs(client, "MONDO_0005105", page_size=5)
         for row in drugs["disease"]["knownDrugs"]["rows"]:
             print(row["drug"]["name"], row["phase"])
         ```
         """
         graphql_query = """
-        query DiseaseKnownDrugs($efoId: String!) {
+        query DiseaseKnownDrugs($efoId: String!, $pageIndex: Int!, $pageSize: Int!) {
             disease(efoId: $efoId) {
                 id
                 name
-                drugAndClinicalCandidates {
+                drugAndClinicalCandidates(page: {index: $pageIndex, size: $pageSize}) {
                     count
                     rows {
                         id
@@ -206,9 +201,12 @@ class DiseaseApi:
                             name
                             drugType
                             maximumClinicalStage
-                            drugWarnings {
-                                warningType
-                                toxicityClass
+                            drugWarnings(page: {index: 0, size: 20}) {
+                                count
+                                rows {
+                                    warningType
+                                    toxicityClass
+                                }
                             }
                         }
                         clinicalReports {
@@ -219,29 +217,11 @@ class DiseaseApi:
             }
         }
         """
-        # Disease.drugAndClinicalCandidates accepts no arguments upstream, so
-        # these cannot be honoured. Reject rather than ignore them silently.
-        unsupported = [
-            name
-            for name, value in (("cursor", cursor), ("free_text_query", free_text_query))
-            if value is not None
-        ]
-        if unsupported:
-            raise ValidationError(
-                "get_disease_known_drugs does not support "
-                + ", ".join(unsupported)
-                + ": the Open Targets API exposes no paging or filtering arguments "
-                "on this field. Use `size` to limit rows."
-            )
-
-        validated_size = validate_required_int(size, "size")
-        variables = {
-            "efoId": efo_id,
-        }
-        result = await client._query(graphql_query, filter_none_values(variables))
-        promote_clinical_candidates(
-            result.get("disease"), page_index=0, page_size=validated_size
+        result = await client._query(
+            graphql_query,
+            {"efoId": efo_id, "pageIndex": page_index, "pageSize": page_size},
         )
+        promote_clinical_candidates(result.get("disease"))
         return result
 
     async def get_disease_ontology(
@@ -305,8 +285,8 @@ class DiseaseApi:
         start_month: Optional[int] = None,
         end_year: Optional[int] = None,
         end_month: Optional[int] = None,
-        cursor: Optional[str] = None,
-        size: Optional[int] = None,
+        page_index: int = 0,
+        page_size: int = 25,
     ) -> Dict[str, Any]:
         """Return literature co-occurrence records mentioning a disease.
 
@@ -325,11 +305,11 @@ class DiseaseApi:
         - `additional_entity_ids` (`Optional[List[str]]`): Co-filter on additional entities.
         - `start_year` / `end_year` (`Optional[int]`): Restrict by publication year.
         - `start_month` / `end_month` (`Optional[int]`): Optional month filters.
-        - `cursor` (`Optional[str]`): Pagination cursor.
-        - `size` (`Optional[int]`): Deprecated and ignored; every call returns the full upstream page.
+        - `page_index` (`int`): Zero-based page (default 0).
+        - `page_size` (`int`): Publications per page (default 25).
 
         **Returns**
-        - `Dict[str, Any]`: `{"disease": {"literatureOcurrences": {"count": int, "rows": [{"pmid": str, "pmcid": str, "publicationDate": str}, ...]}}}`.
+        - `Dict[str, Any]`: `{"disease": {"literatureOcurrences": {"count": int, "stats": {"earliestPubDate": int}, "rows": [{"pmid": str, "pmcid": str, "publicationDate": str}, ...]}}}`.
         """
         graphql_query = """
         query DiseaseLiteratureOcurrences(
@@ -339,7 +319,8 @@ class DiseaseApi:
             $startMonth: Int,
             $endYear: Int,
             $endMonth: Int,
-            $cursor: String
+            $pageIndex: Int!,
+            $pageSize: Int!
         ) {
             disease(efoId: $efoId) {
                 id
@@ -350,12 +331,10 @@ class DiseaseApi:
                     startMonth: $startMonth,
                     endYear: $endYear,
                     endMonth: $endMonth,
-                    cursor: $cursor
+                    page: {index: $pageIndex, size: $pageSize}
                 ) {
                     count
-                    filteredCount
-                    earliestPubYear
-                    cursor
+                    stats { earliestPubDate }
                     rows {
                         pmid
                         pmcid
@@ -375,7 +354,8 @@ class DiseaseApi:
                 start_month=start_month,
                 end_year=end_year,
                 end_month=end_month,
-                cursor=cursor,
+                page_index=page_index,
+                page_size=page_size,
             ),
         )
 
@@ -408,7 +388,7 @@ class DiseaseApi:
         - `additional_entity_ids` (`Optional[List[str]]`): Additional entity IDs for similarity context.
 
         **Returns**
-        - `Dict[str, Any]`: `{"disease": {"id": str, "name": str, "similarEntities": [{"score": float, "object": {"__typename": str, "id": str, ...}}, ...]}}`.
+        - `Dict[str, Any]`: `{"disease": {"id": str, "name": str, "similarEntities": {"count": int, "rows": [{"score": float, "object": {"__typename": str, "id": str, ...}}, ...]}}}`.
           Disease objects carry `name`, `description` and `therapeuticAreas`;
           Target objects `approvedSymbol`; Drug objects `name`, `drugType` and
           `maximumClinicalStage`.
@@ -426,31 +406,34 @@ class DiseaseApi:
                 name
                 similarEntities(
                     threshold: $threshold,
-                    size: $size,
                     entityNames: $entityNames,
-                    additionalIds: $additionalIds
+                    additionalIds: $additionalIds,
+                    page: {index: 0, size: $size}
                 ) {
-                    score
-                    object {
-                        __typename
-                        ... on Disease {
-                            id
-                            name
-                            description
-                            therapeuticAreas {
+                    count
+                    rows {
+                        score
+                        object {
+                            __typename
+                            ... on Disease {
                                 id
                                 name
+                                description
+                                therapeuticAreas {
+                                    id
+                                    name
+                                }
                             }
-                        }
-                        ... on Target {
-                            id
-                            approvedSymbol
-                        }
-                        ... on Drug {
-                            id
-                            name
-                            drugType
-                            maximumClinicalStage
+                            ... on Target {
+                                id
+                                approvedSymbol
+                            }
+                            ... on Drug {
+                                id
+                                name
+                                drugType
+                                maximumClinicalStage
+                            }
                         }
                     }
                 }
@@ -551,49 +534,3 @@ class DiseaseApi:
         }
         """
         return await client._query(graphql_query, {"efoId": efo_id, "pageIndex": page_index, "pageSize": page_size})
-
-    async def get_disease_otar_projects(self, client: OpenTargetsClient, efo_id: str) -> Dict[str, Any]:
-        """List Open Targets Associated Research (OTAR) projects linked to a disease.
-
-        **When to use**
-        - Identify collaborative projects focused on a disease of interest
-        - Provide contextual information about PPP involvement or project status
-        - Surface references to OTAR programmes in user interfaces
-
-        **When not to use**
-        - Looking for therapeutic targets or clinical evidence (use association/drug tools)
-        - Searching for diseases related to a project (search for the project code instead)
-
-        **Parameters**
-        - `client` (`OpenTargetsClient`): GraphQL client.
-        - `efo_id` (`str`): Disease identifier.
-
-        **Returns**
-        - `Dict[str, Any]`: `{ "disease": {"id": str, "name": str, "otarProjects": [{"otarCode": str, "projectName": str, "status": str, "reference": str, "integratesInPPP": bool}, ...]} }`.
-
-        **Errors**
-        - GraphQL/network errors bubble up through the client.
-
-        **Example**
-        ```python
-        disease_api = DiseaseApi()
-        projects = await disease_api.get_disease_otar_projects(client, "MONDO_0005300")
-        print([proj["projectName"] for proj in projects["disease"]["otarProjects"]])
-        ```
-        """
-        graphql_query = """
-        query DiseaseOTARProjects($efoId: String!) {
-            disease(efoId: $efoId) {
-                id
-                name
-                otarProjects { # Array of OTARProject
-                    otarCode
-                    projectName
-                    status
-                    reference
-                    integratesInPPP # Public Private Partnership
-                }
-            }
-        }
-        """
-        return await client._query(graphql_query, {"efoId": efo_id})

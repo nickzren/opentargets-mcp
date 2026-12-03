@@ -15,7 +15,7 @@ from opentargets_mcp.queries import OpenTargetsClient, _env_proxy
 
 from .test_regressions import _FakeResponse, _FakeSession
 
-API_URL = "https://api.platform.opentargets.org/api/v4/graphql"
+API_URL = "https://api.platform.opentargets.org/graphql"
 PROXY_URL = "http://proxy.test:3128"
 GOOD_BODY = '{"data":{"meta":{"name":"ok"}}}'
 

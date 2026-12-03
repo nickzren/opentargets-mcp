@@ -76,15 +76,15 @@ async def prioritize_target_from_genetics(disease_name: str):
             print("-> Could not find any studies with available credible sets in the top 10 results.")
             return
 
-        study_locus_id = first_credible_set.get("studyLocusId")
-        print(f"-> Focusing on first credible set: {study_locus_id}")
+        credible_set_id = first_credible_set.get("credibleSetId")
+        print(f"-> Focusing on first credible set: {credible_set_id}")
 
         # 4. Analyze the first credible set to find the most likely causal gene (via L2G)
         print("\nStep 4: Analyzing credible set to find the prioritized gene (L2G)...")
-        locus_details_result = await study_api.get_credible_set_by_id(client, study_locus_id)
+        locus_details_result = await study_api.get_credible_set_by_id(client, credible_set_id)
         l2g_predictions = locus_details_result.get("credibleSet", {}).get("l2GPredictions", {}).get("rows", [])
         if not l2g_predictions:
-            print(f"No Locus-to-Gene predictions found for {study_locus_id}.")
+            print(f"No Locus-to-Gene predictions found for {credible_set_id}.")
             return
             
         prioritized_target_info = l2g_predictions[0].get("target", {})
@@ -104,7 +104,7 @@ async def prioritize_target_from_genetics(disease_name: str):
             "query_disease": disease_display_name,
             "genetic_evidence": {
                 "top_gwas_study": top_study_id,
-                "first_credible_set": study_locus_id,
+                "first_credible_set": credible_set_id,
                 "l2g_prediction_score": l2g_score
             },
             "prioritized_target": {

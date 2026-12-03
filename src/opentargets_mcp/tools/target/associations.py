@@ -93,14 +93,13 @@ class TargetAssociationsApi:
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `ensembl_id` (`str`): Target identifier.
         - `fields` (`Optional[List[str]]`): Optional dot-paths to filter the response payload.
-        - `page_index` (`int`): Zero-based page. Upstream returns every candidate, so
-          the page is sliced client-side; `count` remains the upstream total.
-        - `page_size` (`int`): Rows per page.
+        - `page_index` (`int`): Zero-based page (default 0).
+        - `page_size` (`int`): Rows per page (default 10).
 
         **Returns**
         - `Dict[str, Any]` (`count` is the upstream total, which may exceed `len(rows)`): `{"target": {"knownDrugs": {"count": int, "rows": [{"drug": {...}, "maxClinicalStage": str, "diseases": [...], "clinicalReportCount": int, "phase": int, "status": str, "disease": {...}}, ...]}}}`.
-          Rows are sorted before paging by stage (WITHDRAWAL ranks with
-          APPROVAL), then clinical report count, then row `id`.
+          Upstream orders rows by stage (PHASE_4, APPROVAL, PHASE_3 down to
+          PHASE_1, with WITHDRAWAL last), then clinical report count.
           `phase`, `status` (the first clinical report's `trialOverallStatus`)
           and `disease` are derived for backwards compatibility.
           `clinicalReportCount` replaces the report list; use `graphql_query`
@@ -118,9 +117,9 @@ class TargetAssociationsApi:
         ```
         """
         graphql_query = """
-        query TargetKnownDrugs($ensemblId: String!) {
+        query TargetKnownDrugs($ensemblId: String!, $pageIndex: Int!, $pageSize: Int!) {
             target(ensemblId: $ensemblId) {
-                drugAndClinicalCandidates {
+                drugAndClinicalCandidates(page: {index: $pageIndex, size: $pageSize}) {
                     count
                     rows {
                         id
@@ -131,9 +130,12 @@ class TargetAssociationsApi:
                             drugType
                             maximumClinicalStage
                             description
-                            drugWarnings {
-                                warningType
-                                toxicityClass
+                            drugWarnings(page: {index: 0, size: 20}) {
+                                count
+                                rows {
+                                    warningType
+                                    toxicityClass
+                                }
                             }
                         }
                         diseases {
@@ -151,10 +153,11 @@ class TargetAssociationsApi:
             }
         }
         """
-        result = await client._query(graphql_query, {"ensemblId": ensembl_id})
-        promote_clinical_candidates(
-            result.get("target"), page_index=page_index, page_size=page_size
+        result = await client._query(
+            graphql_query,
+            {"ensemblId": ensembl_id, "pageIndex": page_index, "pageSize": page_size},
         )
+        promote_clinical_candidates(result.get("target"))
         return select_fields(result, fields)
 
     async def get_target_literature_occurrences(
@@ -166,8 +169,8 @@ class TargetAssociationsApi:
         end_year: Optional[int] = None,
         start_month: Optional[int] = None,
         end_month: Optional[int] = None,
-        cursor: Optional[str] = None,
-        size: Optional[int] = None,
+        page_index: int = 0,
+        page_size: int = 25,
     ) -> Dict[str, Any]:
         """Return literature co-occurrence records for a target.
 
@@ -186,11 +189,11 @@ class TargetAssociationsApi:
         - `additional_entity_ids` (`Optional[List[str]]`): Optional list of additional entity IDs to co-filter on.
         - `start_year` / `end_year` (`Optional[int]`): Restrict results by publication year.
         - `start_month` / `end_month` (`Optional[int]`): Additional month-level filtering.
-        - `cursor` (`Optional[str]`): Pagination cursor provided by API.
-        - `size` (`Optional[int]`): Deprecated and ignored; every call returns the full upstream page.
+        - `page_index` (`int`): Zero-based page (default 0).
+        - `page_size` (`int`): Publications per page (default 25).
 
         **Returns**
-        - `Dict[str, Any]`: Response `{"target": {"literatureOcurrences": {"count": int, "filteredCount": int, "earliestPubYear": int, "cursor": str, "rows": [{"pmid": str, "pmcid": str, "publicationDate": str}, ...]}}}`.
+        - `Dict[str, Any]`: Response `{"target": {"literatureOcurrences": {"count": int, "stats": {"earliestPubDate": int}, "rows": [{"pmid": str, "pmcid": str, "publicationDate": str}, ...]}}}`.
 
         **Errors**
         - GraphQL/network exceptions surface via the client.
@@ -213,7 +216,8 @@ class TargetAssociationsApi:
             $startMonth: Int,
             $endYear: Int,
             $endMonth: Int,
-            $cursor: String
+            $pageIndex: Int!,
+            $pageSize: Int!
         ) {
             target(ensemblId: $ensemblId) {
                 literatureOcurrences(
@@ -222,12 +226,10 @@ class TargetAssociationsApi:
                     startMonth: $startMonth,
                     endYear: $endYear,
                     endMonth: $endMonth,
-                    cursor: $cursor
+                    page: {index: $pageIndex, size: $pageSize}
                 ) {
                     count
-                    filteredCount
-                    earliestPubYear
-                    cursor
+                    stats { earliestPubDate }
                     rows {
                         pmid
                         pmcid
@@ -248,6 +250,7 @@ class TargetAssociationsApi:
                 start_month=start_month,
                 end_year=end_year,
                 end_month=end_month,
-                cursor=cursor,
+                page_index=page_index,
+                page_size=page_size,
             ),
         )

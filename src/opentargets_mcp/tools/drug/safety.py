@@ -4,7 +4,7 @@ Defines API methods and MCP tools related to drug safety and pharmacovigilance.
 """
 from typing import Any, Dict
 from ...queries import OpenTargetsClient
-from ...utils import add_legacy_drug_fields, page_list
+from ...utils import add_legacy_drug_fields
 
 class DrugSafetyApi:
     """
@@ -35,7 +35,7 @@ class DrugSafetyApi:
         - `page_size` (`int`): Number of events per page (default 10).
 
         **Returns**
-        - `Dict[str, Any]`: `{"drug": {"id": str, "name": str, "adverseEvents": {"count": int, "criticalValue": float, "rows": [{"meddraCode": str, "name": str, "count": int, "logLR": float}, ...]}}}`.
+        - `Dict[str, Any]`: `{"drug": {"id": str, "name": str, "adverseEvents": {"count": int, "stats": {"criticalValue": float}, "rows": [{"meddraCode": str, "name": str, "count": int, "logLR": float}, ...]}}}`; `adverseEvents` is `null` for a drug with no pharmacovigilance data.
 
         **Errors**
         - Propagates GraphQL/network exceptions.
@@ -54,7 +54,7 @@ class DrugSafetyApi:
                 name
                 adverseEvents(page: {index: $pageIndex, size: $pageSize}) {
                     count
-                    criticalValue
+                    stats { criticalValue }
                     rows {
                         meddraCode
                         name
@@ -101,13 +101,16 @@ class DrugSafetyApi:
                 id
                 name
                 maximumClinicalStage
-                drugWarnings {
-                    warningType
-                    toxicityClass
+                drugWarnings(page: {index: 0, size: 50}) {
+                    count
+                    rows {
+                        warningType
+                        toxicityClass
+                    }
                 }
                 adverseEvents(page: {index: 0, size: 20}) {
                      count
-                     criticalValue
+                     stats { criticalValue }
                      rows {
                          meddraCode,
                          name,
@@ -147,54 +150,55 @@ class DrugSafetyApi:
         - `page_size` (`int`): Number of rows per page (default 10).
 
         **Returns**
-        - `Dict[str, Any]`: `{"drug": {"id": str, "name": str, "pharmacogenomics": [...]}}`.
+        - `Dict[str, Any]`: `{"drug": {"id": str, "name": str, "pharmacogenomics": {"count": int, "rows": [...]}}}`.
 
         **Example**
         ```python
         safety_api = DrugSafetyApi()
         pgx = await safety_api.get_drug_pharmacogenomics(client, "CHEMBL3308093")
-        for entry in pgx["drug"]["pharmacogenomics"]:
+        for entry in pgx["drug"]["pharmacogenomics"]["rows"]:
             print(entry["genotype"], entry["phenotypeText"])
         ```
         """
         graphql_query = """
-        query DrugPharmacogenomics($chemblId: String!) {
+        query DrugPharmacogenomics($chemblId: String!, $pageIndex: Int!, $pageSize: Int!) {
             drug(chemblId: $chemblId) {
                 id
                 name
-                pharmacogenomics {
-                    variantId
-                    variantRsId
-                    genotype
-                    genotypeId
-                    genotypeAnnotationText
-                    phenotypeText
-                    phenotypeFromSourceId
-                    pgxCategory
-                    evidenceLevel
-                    datasourceId
-                    studyId
-                    literature
-                    isDirectTarget
-                    targetFromSourceId
-                    target {
-                        id
-                        approvedSymbol
-                    }
-                    variantFunctionalConsequence {
-                        id
-                        label
+                pharmacogenomics(page: {index: $pageIndex, size: $pageSize}) {
+                    count
+                    rows {
+                        variantId
+                        variantRsId
+                        genotype
+                        genotypeId
+                        genotypeAnnotationText
+                        phenotypeText
+                        phenotypeFromSourceId
+                        pgxCategory
+                        evidenceLevel
+                        datasourceId
+                        studyId
+                        literature
+                        isDirectTarget
+                        targetFromSourceId
+                        target {
+                            id
+                            approvedSymbol
+                        }
+                        variantFunctionalConsequence {
+                            id
+                            label
+                        }
                     }
                 }
             }
         }
         """
-        result = await client._query(graphql_query, {"chemblId": chembl_id})
-        drug = result.get("drug")
-        pgx = drug.get("pharmacogenomics") if isinstance(drug, dict) else None
-        if isinstance(pgx, list):
-            drug["pharmacogenomics"] = page_list(pgx, page_index, page_size)
-        return result
+        return await client._query(
+            graphql_query,
+            {"chemblId": chembl_id, "pageIndex": page_index, "pageSize": page_size},
+        )
 
     async def get_drug_warnings(self, client: OpenTargetsClient, chembl_id: str) -> Dict[str, Any]:
         """Fetch detailed regulatory warnings, including withdrawals and boxed labels.
@@ -213,7 +217,7 @@ class DrugSafetyApi:
         - `chembl_id` (`str`): Drug identifier.
 
         **Returns**
-        - `Dict[str, Any]`: `{"drug": {"id": str, "name": str, "hasBeenWithdrawn": bool, "blackBoxWarning": bool, "drugWarnings": [{"warningType": str, "description": str, "toxicityClass": str, "country": str, "year": int, "references": [...], ...}]}}`.
+        - `Dict[str, Any]`: `{"drug": {"id": str, "name": str, "hasBeenWithdrawn": bool, "blackBoxWarning": bool, "drugWarnings": {"count": int, "rows": [{"warningType": str, "description": str, "toxicityClass": str, "country": str, "year": int, "references": [...], ...}]}}}`.
 
         **Errors**
         - GraphQL/network failures propagate via the client.
@@ -222,7 +226,7 @@ class DrugSafetyApi:
         ```python
         safety_api = DrugSafetyApi()
         warnings = await safety_api.get_drug_warnings(client, "CHEMBL1862")
-        for warn in warnings["drug"]["drugWarnings"]:
+        for warn in warnings["drug"]["drugWarnings"]["rows"]:
             print(warn["warningType"], warn["country"])
         ```
         """
@@ -232,21 +236,24 @@ class DrugSafetyApi:
                 id
                 name
                 maximumClinicalStage
-                drugWarnings {
-                    warningType
-                    description
-                    toxicityClass
-                    country
-                    year
-                    efoId
-                    efoTerm
-                    efoIdForWarningClass
-                    references {
-                        id
-                        source
-                        url
+                drugWarnings(page: {index: 0, size: 500}) {
+                    count
+                    rows {
+                        warningType
+                        description
+                        toxicityClass
+                        country
+                        year
+                        efoId
+                        efoTerm
+                        efoIdForWarningClass
+                        references {
+                            id
+                            source
+                            url
+                        }
+                        chemblIds
                     }
-                    chemblIds
                 }
             }
         }

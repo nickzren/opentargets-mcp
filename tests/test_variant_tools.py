@@ -37,7 +37,7 @@ class TestVariantTools:
         assert "pharmacogenomics" in result["variant"]
 
     async def test_get_variant_evidences(self, client: OpenTargetsClient):
-        result = await self.variant_api.get_variant_evidences(client, TEST_VARIANT_ID_1, size=1)
+        result = await self.variant_api.get_variant_evidences(client, TEST_VARIANT_ID_1, page_size=1)
         assert result is not None
         assert "variant" in result
         assert result["variant"] is not None

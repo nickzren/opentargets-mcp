@@ -20,10 +20,12 @@ class TestMetaTools:
         result = await self.meta_api.get_api_metadata(client)
         assert result is not None
         assert "meta" in result
-        if result.get("meta"):
-            assert "name" in result["meta"]
-            assert "apiVersion" in result["meta"]
-            assert "dataVersion" in result["meta"]
+        meta = result["meta"]
+        assert meta["name"]
+        assert set(meta["apiVersion"]) == {"year", "month", "revision"}
+        data = meta["dataVersion"]
+        # 26.12 is the first release served by the API these tools are written for.
+        assert (int(data["year"]), int(data["month"])) >= (26, 12)
 
     async def test_get_association_datasources(self, client: OpenTargetsClient):
         result = await self.meta_api.get_association_datasources(client)
@@ -39,19 +41,6 @@ class TestMetaTools:
         result = await self.meta_api.get_interaction_resources(client)
         assert result is not None
         assert "interactionResources" in result
-
-    async def test_get_gene_ontology_terms(self, client: OpenTargetsClient):
-        go_ids = ["GO:0005515", "GO:0008270"]  # protein binding, zinc ion binding
-        result = await self.meta_api.get_gene_ontology_terms(client, go_ids)
-        assert result is not None
-        assert "geneOntologyTerms" in result
-        if result.get("geneOntologyTerms"):
-            assert isinstance(result["geneOntologyTerms"], list)
-
-    async def test_get_gene_ontology_terms_unknown_id_is_null(self, client: OpenTargetsClient):
-        result = await self.meta_api.get_gene_ontology_terms(client, ["GO:0006915", "GO:9999999"])
-        assert result["geneOntologyTerms"][0]["name"] == "apoptotic process"
-        assert result["geneOntologyTerms"][1] is None
 
     async def test_map_ids(self, client: OpenTargetsClient):
         query_terms = ["BRAF", "melanoma", "vemurafenib"]
@@ -102,3 +91,41 @@ class TestMetaTools:
         assert "drugs" in result
         returned_ids = {drug["id"] for drug in result["drugs"] if isinstance(drug, dict)}
         assert returned_ids == {TEST_DRUG_ID_VEMURAFENIB, TEST_DRUG_ID_OSIMERTINIB}
+
+    async def test_batch_returns_more_than_one_default_page(self, client: OpenTargetsClient):
+        """Upstream pages at 10 by default; a batch must return every requested ID."""
+        from opentargets_mcp.tools.disease import DiseaseApi
+
+        associated = await DiseaseApi().get_disease_associated_targets(
+            client, TEST_DISEASE_ID_ASTHMA, page_size=15
+        )
+        ids = [row["target"]["id"] for row in associated["disease"]["associatedTargets"]["rows"]]
+        result = await self.meta_api.get_targets_batch(client, ids)
+        assert {target["id"] for target in result["targets"]} == set(ids)
+        assert len(ids) == 15
+
+
+class _PageClient:
+    def __init__(self, root):
+        self.root = root
+        self.variables = {}
+
+    async def _query(self, _query, variables=None):
+        self.variables = variables or {}
+        return {self.root: {"rows": [{"id": "A"}, {"id": "B"}]}}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "tool, root",
+    [
+        (MetaApi().get_targets_batch, "targets"),
+        (MetaApi().get_diseases_batch, "diseases"),
+        (MetaApi().get_drugs_batch, "drugs"),
+    ],
+)
+async def test_batch_tools_size_the_page_to_the_ids_and_return_a_list(tool, root):
+    client = _PageClient(root)
+    result = await tool(client, [f"ID{n}" for n in range(37)])
+    assert client.variables["size"] == 37
+    assert [row["id"] for row in result[root]] == ["A", "B"]

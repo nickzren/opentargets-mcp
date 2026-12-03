@@ -8,8 +8,6 @@ import pytest
 from opentargets_mcp.tools.drug import DrugApi
 from opentargets_mcp.utils import promote_clinical_candidates
 
-from .test_clinical_candidates import _staged_candidates
-
 _SRC = pathlib.Path(__file__).resolve().parents[1] / "src" / "opentargets_mcp" / "tools"
 
 
@@ -21,9 +19,13 @@ class _StaticClient:
         return self.response
 
 
-def test_page_rows_carry_report_count_in_display_order():
-    parent = _staged_candidates()
-    promote_clinical_candidates(parent, page_size=4)
+def test_page_rows_carry_report_count_in_upstream_order():
+    rows = [
+        {"id": row_id, "maxClinicalStage": "PHASE_2", "clinicalReports": [{}] * reports}
+        for row_id, reports in (("c", 5), ("f", 2), ("b", 1), ("e", 1))
+    ]
+    parent = {"drugAndClinicalCandidates": {"count": 6, "rows": rows}}
+    promote_clinical_candidates(parent)
 
     rows = parent["knownDrugs"]["rows"]
     assert [row["id"] for row in rows] == ["c", "f", "b", "e"]
@@ -42,7 +44,7 @@ def test_status_comes_from_the_first_report_only():
         {"id": "c", "maxClinicalStage": "PHASE_1", "clinicalReports": None},
     ]
     parent = {"drugAndClinicalCandidates": {"count": 3, "rows": rows}}
-    promote_clinical_candidates(parent, page_size=3)
+    promote_clinical_candidates(parent)
 
     first, second, third = parent["knownDrugs"]["rows"]
     assert first["status"] is None and first["clinicalReportCount"] == 2
@@ -74,7 +76,7 @@ async def test_drug_info_counts_indication_reports_and_keeps_mechanism_urls():
         "drug": {
             "id": "CHEMBL1",
             "maximumClinicalStage": "APPROVAL",
-            "drugWarnings": [],
+            "drugWarnings": {"count": 0, "rows": []},
             "mechanismsOfAction": {"rows": [{"targets": [], "references": references}]},
             "indications": {
                 "count": 2,
@@ -115,8 +117,8 @@ async def test_drug_linked_diseases_rows_carry_report_counts():
     result = await DrugApi().get_drug_linked_diseases(_StaticClient(response), "CHEMBL1")
 
     linked = result["drug"]["linkedDiseases"]
-    # count stays len(rows), not the upstream indications count.
-    assert linked["count"] == 3
+    # count is the upstream total, not the page length.
+    assert linked["count"] == 9
     assert linked["rows"] == [
         {"id": "D1", "maxClinicalStage": "PHASE_2", "clinicalReportCount": 3},
         {"id": "D2", "maxClinicalStage": "APPROVAL", "clinicalReportCount": 0},

@@ -47,7 +47,7 @@ async def generate_drug_safety_profile(drug_name: str):
         # 3. Get the top 5 most significant adverse events
         print("\nStep 3: Fetching top 5 significant adverse events...")
         adverse_events_result = await drug_api.get_drug_adverse_events(client, drug_id, page_size=5)
-        adverse_events = adverse_events_result.get("drug", {}).get("adverseEvents", {}).get("rows", [])
+        adverse_events = (adverse_events_result.get("drug", {}).get("adverseEvents") or {}).get("rows", [])
 
         # 4. Get the drug's mechanism of action by finding its linked targets
         print("\nStep 4: Fetching linked targets to understand mechanism of action...")

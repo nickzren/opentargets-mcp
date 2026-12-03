@@ -32,22 +32,17 @@ class TestDiseaseTools:
         assert result["disease"] is not None
         assert "phenotypes" in result["disease"]
 
-    async def test_get_disease_otar_projects(self, client: OpenTargetsClient):
-        result = await self.disease_api.get_disease_otar_projects(client, "MONDO_0005148") # Example: type 2 diabetes mellitus
-        assert result is not None
-        assert "disease" in result
-        assert result["disease"] is not None
-        assert "otarProjects" in result["disease"]
-
     async def test_get_disease_known_drugs(self, client: OpenTargetsClient):
-        result = await self.disease_api.get_disease_known_drugs(client, TEST_DISEASE_ID_MELANOMA, size=3)
-        assert result is not None
-        assert "disease" in result
-        assert result["disease"] is not None
-        assert "knownDrugs" in result["disease"]
-        if result["disease"].get("knownDrugs"):
-            assert "count" in result["disease"]["knownDrugs"]
-            assert "rows" in result["disease"]["knownDrugs"]
+        first = await self.disease_api.get_disease_known_drugs(client, TEST_DISEASE_ID_MELANOMA, page_size=3)
+        second = await self.disease_api.get_disease_known_drugs(
+            client, TEST_DISEASE_ID_MELANOMA, page_index=1, page_size=3
+        )
+        known = first["disease"]["knownDrugs"]
+        assert known["count"] > 3, "melanoma has more known drugs than one page"
+        assert len(known["rows"]) == 3
+        first_ids = {row["id"] for row in known["rows"]}
+        second_ids = {row["id"] for row in second["disease"]["knownDrugs"]["rows"]}
+        assert len(second_ids) == 3 and not first_ids & second_ids
 
     async def test_get_disease_ontology(self, client: OpenTargetsClient):
         result = await self.disease_api.get_disease_ontology(client, TEST_DISEASE_ID_ASTHMA)
@@ -59,7 +54,7 @@ class TestDiseaseTools:
         assert "therapeuticAreas" in result["disease"]
 
     async def test_get_disease_literature_occurrences(self, client: OpenTargetsClient):
-        result = await self.disease_api.get_disease_literature_occurrences(client, TEST_DISEASE_ID_MELANOMA, size=5)
+        result = await self.disease_api.get_disease_literature_occurrences(client, TEST_DISEASE_ID_MELANOMA, page_size=5)
         assert result is not None
         assert "disease" in result
         assert result["disease"] is not None

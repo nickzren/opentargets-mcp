@@ -66,8 +66,8 @@ class TargetBiologyApi:
                         max
                         q1
                         q3
-                        specificity_score
-                        distribution_score
+                        specificityScore
+                        distributionScore
                         tissueBiosample { biosampleId, biosampleName }
                         celltypeBiosample { biosampleId, biosampleName }
                     }
@@ -316,11 +316,11 @@ class TargetBiologyApi:
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `ensembl_id` (`str`): Target identifier.
-        - `page_index` (`int`): Reserved pagination parameter (currently unused).
-        - `page_size` (`int`): Reserved parameter; data returned is not paginated by API.
+        - `page_index` (`int`): Zero-based page (default 0).
+        - `page_size` (`int`): Phenotypes per page (default 10).
 
         **Returns**
-        - `Dict[str, Any]`: `{"target": {"id": str, "approvedSymbol": str, "mousePhenotypes": [{"modelPhenotypeId": str, "modelPhenotypeLabel": str, "biologicalModels": [...], "modelPhenotypeClasses": [...]}, ...]}}`.
+        - `Dict[str, Any]`: `{"target": {"id": str, "approvedSymbol": str, "mousePhenotypes": {"count": int, "rows": [{"modelPhenotypeId": str, "modelPhenotypeLabel": str, "biologicalModels": [...], "modelPhenotypeClasses": [...]}, ...]}}}`.
 
         **Errors**
         - Propagates GraphQL/network exceptions.
@@ -329,31 +329,37 @@ class TargetBiologyApi:
         ```python
         biology_api = TargetBiologyApi()
         phenotypes = await biology_api.get_target_mouse_phenotypes(client, "ENSG00000157764")
-        print(phenotypes["target"]["mousePhenotypes"][0]["modelPhenotypeLabel"])
+        print(phenotypes["target"]["mousePhenotypes"]["rows"][0]["modelPhenotypeLabel"])
         ```
         """
         graphql_query = """
-        query TargetMousePhenotypes($ensemblId: String!) {
+        query TargetMousePhenotypes($ensemblId: String!, $pageIndex: Int!, $pageSize: Int!) {
             target(ensemblId: $ensemblId) {
                 id
                 approvedSymbol
-                mousePhenotypes {
-                    modelPhenotypeId
-                    modelPhenotypeLabel
-                    biologicalModels {
-                        id
-                        allelicComposition
-                        geneticBackground
-                    }
-                    modelPhenotypeClasses {
-                        id
-                        label
+                mousePhenotypes(page: {index: $pageIndex, size: $pageSize}) {
+                    count
+                    rows {
+                        modelPhenotypeId
+                        modelPhenotypeLabel
+                        biologicalModels {
+                            id
+                            allelicComposition
+                            geneticBackground
+                        }
+                        modelPhenotypeClasses {
+                            id
+                            label
+                        }
                     }
                 }
             }
         }
         """
-        return await client._query(graphql_query, {"ensemblId": ensembl_id})
+        return await client._query(
+            graphql_query,
+            {"ensemblId": ensembl_id, "pageIndex": page_index, "pageSize": page_size},
+        )
 
     async def get_target_hallmarks(
         self, client: OpenTargetsClient, ensembl_id: str
@@ -427,7 +433,7 @@ class TargetBiologyApi:
         - `ensembl_id` (`str`): Target identifier.
 
         **Returns**
-        - `Dict[str, Any]`: `{"target": {"id": str, "approvedSymbol": str, "isEssential": bool, "depMapEssentiality": [{"tissueId": str, "screens": [{"depmapId": str, "cellLineName": str, "geneEffect": float, ...}, ...]}, ...]}}`.
+        - `Dict[str, Any]`: `{"target": {"id": str, "approvedSymbol": str, "isEssential": bool, "depMapEssentiality": {"count": int, "rows": [{"tissueId": str, "screens": [{"depmapId": str, "cellLineName": str, "geneEffect": float, ...}, ...]}, ...]}}}`, one row per tissue.
 
         **Errors**
         - GraphQL/network exceptions propagate.
@@ -436,7 +442,7 @@ class TargetBiologyApi:
         ```python
         biology_api = TargetBiologyApi()
         depmap = await biology_api.get_target_depmap_essentiality(client, "ENSG00000157764")
-        print(depmap["target"]["depMapEssentiality"][0]["tissueName"])
+        print(depmap["target"]["depMapEssentiality"]["rows"][0]["tissueName"])
         ```
         """
         graphql_query = """
@@ -445,17 +451,20 @@ class TargetBiologyApi:
                 id
                 approvedSymbol
                 isEssential
-                depMapEssentiality {
-                    tissueId
-                    tissueName
-                    screens {
-                        depmapId
-                        cellLineName
-                        diseaseCellLineId
-                        diseaseFromSource
-                        geneEffect
-                        expression
-                        mutation
+                depMapEssentiality(page: {index: 0, size: 500}) {
+                    count
+                    rows {
+                        tissueId
+                        tissueName
+                        screens {
+                            depmapId
+                            cellLineName
+                            diseaseCellLineId
+                            diseaseFromSource
+                            geneEffect
+                            expression
+                            mutation
+                        }
                     }
                 }
             }
@@ -510,7 +519,7 @@ class TargetBiologyApi:
         graphql_query = """
         query TargetInteractions(
             $ensemblId: String!,
-            $sourceDatabase: InteractionSourceEnum,
+            $sourceDatabase: InteractionSourceDatabase,
             $scoreThreshold: Float,
             $pageIndex: Int!,
             $pageSize: Int!

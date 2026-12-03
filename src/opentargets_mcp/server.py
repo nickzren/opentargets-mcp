@@ -110,8 +110,8 @@ mcp = FastMCP(
         "Common conventions:\n"
         "- Tools that accept `fields` trim payloads to dot-paths from the response root key "
         "(e.g., [\"target.approvedSymbol\"]).\n"
-        "- Paging: most tools take `page_index` >= 0 and `page_size` in [1, 500]; others take "
-        "`size` and/or `cursor` (pass back the last `cursor`).\n"
+        "- Paging: tools take `page_index` >= 0 and `page_size` in [1, 500]; similar-entity "
+        "tools take `size`. Paged fields come back as `{count, rows}`.\n"
         "- Check `count`, not just `rows`, before concluding something is absent.\n"
         "- Network failures and bad input return readable errors; retry network failures later.\n"
         "- If the Open Targets API rejects a query, the tool error text carries the upstream "
@@ -157,27 +157,26 @@ def _extract_tool_description(method: Callable[..., Any]) -> str | None:
 _PARAM_DESCRIPTIONS = {
     "efo_id": "MONDO/EFO/HP/Orphanet/DOID ID (MONDO_0005148 or MONDO:0005148) or disease name.",
     "variant_id": "Variant ID like 1_154453788_C_T, an rsID, or chr-prefixed/colon notation.",
-    "variant_ids": "Variant IDs like 1_154453788_C_T, rsIDs, or chr-prefixed/colon notation.",
+    "variant_ids": "One variant: an ID like 1_154453788_C_T, an rsID, or chr-prefixed/colon notation.",
     "fields": 'Dot-paths to keep, from the response root key, e.g. ["target.approvedSymbol"].',
-    "cursor": "The previous response's `cursor` value; omit for the first page.",
     "entity_names": 'Entity types to include, e.g. ["target", "disease", "drug"].',
     "additional_entity_ids": "Extra target/disease/drug IDs or names to combine with the main entity.",
-    "datasource_ids": 'Evidence datasource IDs to keep, e.g. ["eva", "chembl", "gwas_credible_sets"].',
+    "datasource_ids": 'Evidence datasource IDs to keep, e.g. ["eva", "clinical_precedence", "gwas_credible_sets"].',
     "enable_indirect": "Also include data annotated on descendant diseases; false (default) = direct only.",
     "study_types": "Study types: gwas, eqtl, pqtl, sqtl, tuqtl, sceqtl, scpqtl, scsqtl, sctuqtl.",
-    "regions": "Exact credible-set `region` values (CHROM:START-END) from earlier results; "
-    "not an overlap search, so use variant_ids for positions.",
-    "study_locus_id": "Credible-set ID (`studyLocusId`) from credible-set results.",
-    "study_locus_ids": "Credible-set IDs (`studyLocusId`) from credible-set results.",
+    "regions": "No longer supported upstream; leave unset (use variant_ids for positions).",
+    "credible_set_id": "Credible-set ID (`credibleSetId`) from credible-set results; "
+    "IDs change between Open Targets releases.",
+    "credible_set_ids": "Credible-set IDs (`credibleSetId`) from credible-set results; "
+    "IDs change between Open Targets releases.",
     "category_id": 'Facet category from `categories[].name`, e.g. "GO:BP" or "Reactome".',
     "source_database": "Interaction source: intact, reactome, signor or string.",
 }
 # Tool-specific wording where a shared name does not apply.
 _PARAM_DESCRIPTION_OVERRIDES = {
-    ("get_disease_known_drugs", "cursor"): "Not supported; leave unset (use `size`).",
+    ("search_facets", "entity_names"): 'Entity types to include: "target" and/or "disease".',
+    ("get_credible_sets", "study_ids"): "One study ID whose credible sets to list.",
 }
-# Tools whose upstream data is gone; resolving their arguments would only add a request.
-_UNRESOLVED_TOOLS = {"get_target_tep"}
 
 
 def _make_tool_wrapper(method: Callable[..., Any]) -> Callable[..., Any]:
@@ -188,11 +187,7 @@ def _make_tool_wrapper(method: Callable[..., Any]) -> Callable[..., Any]:
     async def wrapper(**kwargs: Any) -> Any:
         client = get_client()
         try:
-            resolved = (
-                kwargs
-                if method.__name__ in _UNRESOLVED_TOOLS
-                else await resolve_params(client, kwargs)
-            )
+            resolved = await resolve_params(client, kwargs)
             if "page_index" in resolved:
                 validate_required_int(resolved["page_index"], "page_index", minimum=0)
             if "page_size" in resolved:

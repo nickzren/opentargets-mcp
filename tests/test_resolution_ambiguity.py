@@ -243,4 +243,4 @@ async def test_credible_sets_resolve_variant_ids(monkeypatch):
         await mcp_client.call_tool("get_credible_sets", {"variant_ids": ["rs4129267"]})
 
     _query, variables = client.queries[-1]
-    assert variables["variantIds"] == ["1_154453788_C_T"]
+    assert variables["variantId"] == "1_154453788_C_T"

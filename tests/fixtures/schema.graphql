@@ -1,329 +1,554 @@
-# Open Targets Platform API 26.9.0, data 26.09
-type APIVersion {
-  suffix: String
-  y: String!
-  z: String!
-  x: String!
-}
-
+# Open Targets Platform API 26.12.0, data 26.12
 type AdverseEvent {
-  meddraCode: String
-  count: Long!
-  logLR: Float!
+  count: Int!
   name: String!
+  logLR: Float!
+  meddraCode: String!
 }
 
-type AdverseEvents {
-  id: String!
-  count: Long!
+type AdverseEventPage {
+  count: Int!
   rows: [AdverseEvent!]!
+  stats: AdverseEventStats!
+}
+
+type AdverseEventStats {
   criticalValue: Float!
 }
 
-enum AggregationTypeEnum {
-  datasourceId
+enum AggregationType {
   overall
+  datasourceId
 }
 
 type AlleleFrequency {
-  alleleFrequency: Float
   populationName: String
+  alleleFrequency: Float
 }
 
-type AssociatedDisease {
-  datasourceScores: [ScoredComponent!]!
-  novelty: Float
-  score: Float!
-  datatypeScores: [ScoredComponent!]!
-  disease: Disease!
+type Assay {
+  description: String
+  isHit: Boolean
+  shortName: String
 }
 
-type AssociatedDiseases {
-  count: Long!
-  datasources: [DatasourceSettings!]!
-  rows: [AssociatedDisease!]!
+input AssociationSort {
+  key: String! = "score"
+  direction: SortDirection!
 }
 
-type AssociatedTarget {
-  datasourceScores: [ScoredComponent!]!
-  novelty: Float
-  score: Float!
-  datatypeScores: [ScoredComponent!]!
-  target: Target!
-}
-
-type AssociatedTargets {
-  count: Long!
-  datasources: [DatasourceSettings!]!
-  rows: [AssociatedTarget!]!
-}
-
-type AssociationTimeSeries {
-  year: Int
-  aggregationValue: String!
+type AssociationTimeseries {
   diseaseId: String!
   targetId: String!
-  associationScore: Float!
-  yearlyEvidenceCount: Int
-  novelty: Float
+  aggregationType: AggregationType!
+  aggregationValue: Datasource
   isDirect: Boolean!
-  aggregationType: AggregationTypeEnum!
+  year: Int
+  associationScore: Float!
+  novelty: Float
+  yearlyEvidenceCount: Int
 }
 
-type AssociationTimeSeriesResults {
-  count: Long!
-  rows: [AssociationTimeSeries!]!
+type AssociationTimeseriesPage {
+  count: Int!
+  rows: [AssociationTimeseries!]!
+}
+
+type Attributes {
+  name: String!
+  description: String!
+  pmid: Int
 }
 
 type BaselineExpression {
-  count: Long!
-  rows: [BaselineExpressionRow!]!
-}
-
-type BaselineExpressionRow {
-  unit: String!
-  datatypeId: String!
   targetId: String!
   targetFromSourceId: String
-  datasourceId: String!
-  min: Float
-  median: Float
-  qualityControls: String
-  specificity_score: Float
-  celltypeBiosampleFromSource: String
-  max: Float
-  q1: Float
-  q3: Float
-  distribution_score: Float!
   tissueBiosampleFromSource: String
+  celltypeBiosampleFromSource: String
+  min: Float
+  q1: Float
+  median: Float
+  q3: Float
+  max: Float
+  distributionScore: Float!
+  specificityScore: Float
+  datasourceId: String!
+  datatypeId: String!
+  unit: String!
+  qualityControls: [String!]!
   tissueBiosample: Biosample
   tissueBiosampleParent: Biosample
   celltypeBiosample: Biosample
   celltypeBiosampleParent: Biosample
 }
 
+type BaselineExpressionPage {
+  count: Int!
+  rows: [BaselineExpression!]!
+}
+
 type BiologicalModels {
   allelicComposition: String!
-  literature: [String!]
-  id: String
   geneticBackground: String!
+  id: String
+  literature: [String!]!
 }
 
 type BiomarkerGeneExpression {
   name: String
-  id: GeneOntologyTerm
+  id: GeneOntology
+}
+
+type Biomarkers {
+  geneExpression: [BiomarkerGeneExpression!]!
+  geneticVariation: [GeneticVariation!]!
 }
 
 type Biosample {
-  description: String
-  descendants: [String!]
-  biosampleName: String!
-  children: [String!]
-  ancestors: [String!]
-  xrefs: [String!]
   biosampleId: String!
-  parents: [String!]
-  synonyms: [String!]
+  biosampleName: String!
+  description: String
+  xrefs: [String!]!
+  synonyms: [String!]!
+  parents: [String!]!
+  ancestors: [String!]!
+  children: [String!]!
+  descendants: [String!]!
 }
 
-type CancerHallmark {
+type CancerHallmarks {
   description: String!
   impact: String
   label: String!
-  pmid: Long!
+  pmid: Int!
 }
 
 type CanonicalTranscript {
-  strand: Strand!
-  end: Long!
   id: String!
   chromosome: String!
-  start: Long!
+  start: Int!
+  end: Int!
+  strand: Strand!
+}
+
+enum Category {
+  TARGET
+  DISEASE
+  DRUG
 }
 
 type ChemicalProbe {
-  origin: [String!]
   id: String!
-  targetFromSourceId: String!
-  probesDrugsScore: Float
-  drugFromSourceId: String
-  isHighQuality: Boolean!
-  scoreInCells: Float
-  drugId: String
-  urls: [ChemicalProbeUrl!]!
-  mechanismOfAction: [String!]
   control: String
+  drugId: String
+  drugFromSourceId: String
+  mechanismOfAction: [String!]!
+  isHighQuality: Boolean!
+  origin: [String!]!
+  probesDrugsScore: Float
+  scoreInCells: Float
   scoreInOrganisms: Float
+  targetFromSourceId: String!
+  urls: [Url!]!
 }
 
-type ChemicalProbeUrl {
-  url: String
-  niceName: String!
-}
-
-type ClinRepDrugListItem {
-  drugFromSource: String
-  drug: Drug
+enum Chromosome {
+  chr1
+  chr2
+  chr3
+  chr4
+  chr5
+  chr6
+  chr7
+  chr8
+  chr9
+  chr10
+  chr11
+  chr12
+  chr13
+  chr14
+  chr15
+  chr16
+  chr17
+  chr18
+  chr19
+  chr20
+  chr21
+  chr22
+  chrx
+  chry
+  chrmt
 }
 
 type ClinicalDiseaseListItem {
-  diseaseFromSource: String
+  diseaseFromSource: String!
   disease: Disease
 }
 
-type ClinicalIndicationFromDisease {
+type ClinicalIndication {
   id: String!
   maxClinicalStage: String!
-  drug: Drug
+  drugName: String
+  diseaseName: String
+  clinicalReportCount: Int!
+  drug: Drug!
+  disease: Disease!
   clinicalReports: [ClinicalReport!]!
 }
 
-type ClinicalIndicationFromDrug {
-  id: String!
-  maxClinicalStage: String!
-  disease: Disease
-  clinicalReports: [ClinicalReport!]!
+type ClinicalIndicationPage {
+  count: Int!
+  rows: [ClinicalIndication!]!
+}
+
+input ClinicalIndicationSearch {
+  text: String!
+  fields: [ClinicalIndicationSearchField!]! = [DRUG_NAME]
+}
+
+enum ClinicalIndicationSearchField {
+  DRUG_NAME
+}
+
+input ClinicalIndicationSort {
+  key: ClinicalIndicationSortField!
+  direction: SortDirection! = ASCENDING
+}
+
+enum ClinicalIndicationSortField {
+  MAX_CLINICAL_STAGE
+  CLINICAL_REPORT_COUNT
+  DRUG_NAME
 }
 
 type ClinicalReport {
   id: String!
-  origin: String!
-  trialStartDate: String
-  trialStudyType: String
-  provider: String!
+  source: String!
+  clinicalStage: ClinicalStage!
+  phaseFromSource: String
+  evidenceType: String
   title: String
-  url: String
+  trialStudyType: TrialStudyType
   trialDescription: String
-  clinicalStage: String!
+  trialNumberOfArms: Int
+  trialStartDate: NaiveDate
+  trialLiterature: [TrialLiterature!]!
+  trialOverallStatus: String
   trialWhyStopped: String
   trialPrimaryPurpose: String
-  trialStopReasonCategories: [String!]!
-  qualityControls: [String!]!
-  trialOfficialTitle: String
-  trialSponsor: TrialSponsor
-  trialNumberOfArms: Int
-  year: Int
-  countries: [String!]!
-  type: ClinicalReportType
-  phaseFromSource: String
-  source: String!
-  trialLiterature: [TrialLiterature!]!
-  drugs: [ClinRepDrugListItem!]!
-  trialOverallStatus: String
   trialPhase: String
+  trialStopReasonCategories: [String!]!
+  trialSponsor: TrialSponsor!
+  qualityControls: [String!]!
   diseases: [ClinicalDiseaseListItem!]!
-  sideEffects: [ClinicalDiseaseListItem!]!
+  drugs: [ClinicalReportDrugListItem!]!
+  countries: [String!]!
+  year: Int
+  sideEffects: [ClinicalSideEffectListItem!]!
+  trialOfficialTitle: String
+  url: String
+  origin: Origin!
+  provider: Provider!
 }
 
-enum ClinicalReportType {
-  INDICATION
-  SAFETY
+type ClinicalReportDrugListItem {
+  drugFromSource: String!
+  drug: Drug!
+}
+
+type ClinicalSideEffectListItem {
+  diseaseFromSource: String
+  disease: Disease
+}
+
+enum ClinicalStage {
+  UNKNOWN
+  PRECLINICAL
+  IND
+  EARLY_PHASE_1
+  PHASE_1
+  PHASE_1_2
+  PHASE_2
+  PHASE_2_3
+  PHASE_3
+  PREAPPROVAL
+  APPROVAL
+  PHASE_4
+  WITHDRAWAL
 }
 
 type ClinicalTargetFromTarget {
   id: String!
-  maxClinicalStage: String!
-  drug: Drug
-  clinicalReports: [ClinicalReport!]!
   diseases: [ClinicalDiseaseListItem!]!
+  maxClinicalStage: String!
+  drugName: String
+  clinicalReportCount: Int!
+  drug: Drug!
+  clinicalReports: [ClinicalReport!]!
+}
+
+type ClinicalTargetPage {
+  count: Int!
+  rows: [ClinicalTargetFromTarget!]!
+}
+
+input ClinicalTargetSearch {
+  text: String!
+  fields: [ClinicalTargetSearchField!]! = [DRUG_NAME]
+}
+
+enum ClinicalTargetSearchField {
+  DRUG_NAME
+}
+
+input ClinicalTargetSort {
+  key: ClinicalTargetSortField!
+  direction: SortDirection! = ASCENDING
+}
+
+enum ClinicalTargetSortField {
+  MAX_CLINICAL_STAGE
+  CLINICAL_REPORT_COUNT
+  DRUG_NAME
 }
 
 type Colocalisation {
-  rightStudyType: String!
-  studyLocusId: String!
-  h3: Float
-  chromosome: String!
-  h4: Float
+  credibleSetId: String!
+  otherCredibleSetId: String!
+  rightStudyType: StudyType!
+  chromosome: Chromosome!
   colocalisationMethod: String!
-  numberColocalisingVariants: Long!
+  numberColocalisingVariants: Int!
+  h3: Float!
+  h4: Float!
+  clpp: Float!
   betaRatioSignAverage: Float
-  clpp: Float
-  otherStudyLocus: CredibleSet
+  otherCredibleSet: CredibleSet
 }
 
-type Colocalisations {
-  id: String!
-  count: Long!
+input ColocalisationFilter {
+  studyTypes: [StudyType!]! = [gwas]
+}
+
+type ColocalisationPage {
+  count: Int!
   rows: [Colocalisation!]!
 }
 
 type Constraint {
+  constraintType: String!
   exp: Float
-  upperRank: Long
-  upperBin6: Long
+  obs: Int
+  oe: Float
   oeLower: Float
   oeUpper: Float
-  upperBin: Long
-  oe: Float
   score: Float
-  obs: Long
-  constraintType: String!
+  upperBin: Int
+  upperBin6: Int
+  upperRank: Int
 }
 
 type CredibleSet {
-  subStudyDescription: String
-  purityMeanR2: Float
-  studyLocusId: String!
-  standardError: Float
-  purityMinR2: Float
-  chromosome: String!
-  region: String
-  zScore: Float
-  locusStart: Int
-  finemappingMethod: String
+  credibleSetId: String!
   studyId: String!
-  credibleSetIndex: Int
-  sampleSize: Int
-  ldSet: [LdSet!]
-  qualityControls: [String!]
-  qtlGeneId: String
-  pValueExponent: Int!
-  confidence: String
-  locusEnd: Int
-  beta: Float
-  isTransQtl: Boolean
-  credibleSetlog10BF: Float
-  position: Int!
-  effectAlleleFrequencyFromSource: Float
-  pValueMantissa: Float!
-  variant: Variant
-  studyType: StudyTypeEnum
-  l2GPredictions(page: Pagination): L2GPredictions!
-  locus(variantIds: [String!], page: Pagination): Loci!
-  colocalisation(studyTypes: [StudyTypeEnum!], page: Pagination): Colocalisations!
+  studyType: StudyType!
+  chromosome: Chromosome!
+  leadVariantId: String!
+  leadPosition: Int!
+  leadPValueMantissa: Float
+  leadPValueExponent: Int
+  leadBeta: Float
+  leadStandardError: Float
+  leadEffectAlleleFrequency: Float
+  leadSampleSize: Int
+  locusStart: Int!
+  locusEnd: Int!
+  locusSize: Int!
+  fineMappingMethod: FineMappingMethod!
+  logBayesFactor: Float
+  confidence: Int!
+  purityMeanR2: Float
+  purityMinR2: Float
+  qualityControls: [String!]!
+  isTransQtl: Boolean!
+  leadVariant: Variant
   study: Study
+  l2GPredictions(page: Page! = {index: 0, size: 10}): L2GPredictionPage!
+  locus(filter: LocusFilter, page: Page! = {index: 0, size: 10}): LocusPage!
+  locusView(sort: [CredibleSetVariantsSort!]! = [{key: POSTERIOR_PROBABILITY, direction: DESCENDING}, {key: IS_LEAD, direction: DESCENDING}], search: CredibleSetVariantsSearch, page: Page! = {index: 0, size: 10}): CredibleSetVariantPage!
+  colocalisationView(studyTypes: [StudyType!]!, sort: [CredibleSetColocalisationsSort!]! = [{key: H4, direction: DESCENDING}], search: CredibleSetColocalisationsSearch, page: Page! = {index: 0, size: 10}): CredibleSetColocalisationPage!
+  colocalisation(filter: ColocalisationFilter! = {studyTypes: [gwas]}, page: Page! = {index: 0, size: 10}): ColocalisationPage!
 }
 
-type CredibleSets {
-  id: String!
-  count: Long!
+type CredibleSetColocalisation {
+  credibleSetId: String!
+  otherCredibleSetId: String!
+  studyType: StudyType!
+  studyId: String!
+  projectId: String!
+  traitFromSource: String!
+  publicationFirstAuthor: String
+  condition: String
+  targetId: String
+  targetApprovedSymbol: String
+  biosampleId: String
+  biosampleName: String
+  biosampleDescription: String
+  isTransQtl: Boolean!
+  leadVariantId: String!
+  leadChromosome: Chromosome!
+  leadPosition: Int!
+  pValueMantissa: Float
+  pValueExponent: Int
+  colocalisationMethod: String!
+  numberColocalisingVariants: Int!
+  h3: Float!
+  h4: Float!
+  clpp: Float!
+  betaRatioSignAverage: Float
+  leadReferenceAllele: String
+  leadAlternateAllele: String
+}
+
+type CredibleSetColocalisationPage {
+  count: Int!
+  rows: [CredibleSetColocalisation!]!
+}
+
+input CredibleSetColocalisationsSearch {
+  text: String!
+  fields: [CredibleSetColocalisationsSearchField!]! = [STUDY_ID, TRAIT_FROM_SOURCE, PUBLICATION_FIRST_AUTHOR, CONDITION, TARGET_APPROVED_SYMBOL, BIOSAMPLE_NAME, LEAD_VARIANT_ID]
+}
+
+enum CredibleSetColocalisationsSearchField {
+  STUDY_ID
+  TRAIT_FROM_SOURCE
+  PUBLICATION_FIRST_AUTHOR
+  CONDITION
+  TARGET_APPROVED_SYMBOL
+  BIOSAMPLE_NAME
+  LEAD_VARIANT_ID
+}
+
+input CredibleSetColocalisationsSort {
+  key: CredibleSetColocalisationsSortField!
+  direction: SortDirection! = ASCENDING
+}
+
+enum CredibleSetColocalisationsSortField {
+  LEAD_VARIANT
+  P_VALUE
+  NUMBER_COLOCALISING_VARIANTS
+  H3
+  H4
+  CLPP
+}
+
+input CredibleSetFilter {
+  studyTypes: [StudyType!]
+}
+
+type CredibleSetPage {
+  count: Int!
   rows: [CredibleSet!]!
 }
 
-type DataVersion {
-  month: String!
-  year: String!
-  iteration: String
+type CredibleSetVariant {
+  credibleSetId: String!
+  variantId: String!
+  isLead: Boolean!
+  chromosome: Chromosome!
+  position: Int!
+  referenceAllele: String!
+  alternateAllele: String!
+  posteriorProbability: Float!
+  logBayesFactor: Float
+  pValueMantissa: Float
+  pValueExponent: Int
+  reportedBeta: Float
+  reportedStandardError: Float
+  r2Overall: Float
+  sampleSize: Int
+  effectAlleleFrequency: Float
+  conditionalBeta: Float
+  conditionalStandardError: Float
+  rescaledAbsBeta: Float
+  rescaledStandardError: Float
+  rescaledDirection: Int
+  mostSevereConsequenceId: String
+  mostSevereConsequenceLabel: String
 }
 
-type Datasource {
-  datasourceCount: Int!
-  datasourceId: String!
-  datasourceNiceName: String!
+type CredibleSetVariantPage {
+  count: Int!
+  rows: [CredibleSetVariant!]!
 }
 
-type DatasourceSettings {
-  id: String!
-  propagate: Boolean!
+input CredibleSetVariantsSearch {
+  text: String!
+  fields: [CredibleSetVariantsSearchField!]! = [VARIANT_ID, MOST_SEVERE_CONSEQUENCE_LABEL]
+}
+
+enum CredibleSetVariantsSearchField {
+  VARIANT_ID
+  MOST_SEVERE_CONSEQUENCE_LABEL
+}
+
+input CredibleSetVariantsSort {
+  key: CredibleSetVariantsSortField!
+  direction: SortDirection! = ASCENDING
+}
+
+enum CredibleSetVariantsSortField {
+  IS_LEAD
+  VARIANT
+  P_VALUE
+  REPORTED_BETA
+  REPORTED_STANDARD_ERROR
+  R2_OVERALL
+  POSTERIOR_PROBABILITY
+  LOG_BAYES_FACTOR
+  SAMPLE_SIZE
+  EFFECT_ALLELE_FREQUENCY
+  CONDITIONAL_BETA
+  CONDITIONAL_STANDARD_ERROR
+  RESCALED_ABS_BETA
+  RESCALED_STANDARD_ERROR
+  RESCALED_DIRECTION
+}
+
+enum Datasource {
+  clinical_precedence
+  gwas_credible_sets
+  gene_burden
+  eva
+  genomics_england
+  gene2phenotype
+  uniprot_literature
+  uniprot_variants
+  orphanet
+  clingen
+  cancer_gene_census
+  intogen
+  eva_somatic
+  cancer_biomarkers
+  crispr_screen
+  crispr
+  reactome
+  europepmc
+  expression_atlas
+  impc
+}
+
+input DatasourcePolicy {
+  weight: Float!
   required: Boolean!
-  weight: Float!
+  propagate: Boolean = null
 }
 
-input DatasourceSettingsInput {
-  id: String!
-  weight: Float!
-  propagate: Boolean!
-  required: Boolean = false
+input DatasourcePolicyOverride {
+  id: Datasource!
+  policy: DatasourcePolicy!
 }
 
 type DbXref {
@@ -332,98 +557,195 @@ type DbXref {
 }
 
 type DepMapEssentiality {
-  tissueId: String
   screens: [GeneEssentialityScreen!]!
+  tissueId: String
   tissueName: String
 }
 
+type DepMapEssentialityPage {
+  count: Int!
+  rows: [DepMapEssentiality!]!
+}
+
 type Disease {
-  descendants: [String!]!
-  directLocationIds: [String!]
-  indirectLocationIds: [String!]
-  obsoleteTerms: [String!]!
-  ancestors: [String!]!
-  isTherapeuticArea: Boolean!
   id: String!
-  dbXRefs: [String!]!
-  description: String
-  synonyms: [DiseaseSynonyms!]
   name: String!
-  therapeuticAreas: [Disease!]!
+  description: String
+  isTherapeuticArea: Boolean!
+  ancestors: [String!]!
+  descendants: [String!]!
+  synonyms: [DiseaseSynonym!]!
+  obsoleteTerms: [String!]!
+  dbXRefs: [String!]!
+  directLocationIds: [String!]!
+  indirectLocationIds: [String!]!
+  studyIds: [String!]!
+  indirectStudyIds: [String!]!
+  drugAndClinicalCandidates(sort: [ClinicalIndicationSort!]! = [{key: MAX_CLINICAL_STAGE, direction: DESCENDING}, {key: CLINICAL_REPORT_COUNT, direction: DESCENDING}], search: ClinicalIndicationSearch, page: Page! = {index: 0, size: 10}): ClinicalIndicationPage!
   parents: [Disease!]!
   children: [Disease!]!
-  directLocations: [Disease!]!
-  indirectLocations: [Disease!]!
-  similarEntities(additionalIds: [String!], entityNames: [String!], threshold: Float, size: Int): [Similarity!]!
-  literatureOcurrences(additionalIds: [String!], startYear: Int, startMonth: Int, endYear: Int, endMonth: Int, cursor: String): Publications!
-  phenotypes(page: Pagination): DiseaseHPOs!
-  evidences(ensemblIds: [String!]!, enableIndirect: Boolean, datasourceIds: [String!], size: Int, cursor: String): Evidences!
-  otarProjects: [OtarProject!]!
-  associatedTargets(Bs: [String!], enableIndirect: Boolean, datasources: [DatasourceSettingsInput!], facetFilters: [String!], BFilter: String, orderByScore: String, page: Pagination): AssociatedTargets!
   resolvedAncestors: [Disease!]!
-  drugAndClinicalCandidates: clinicalIndicationsFromDiseaseImp!
-  associationTimeSeries(ensemblId: String!, isDirect: Boolean!, aggregationTypes: [AggregationTypeEnum!], startYear: Int, endYear: Int, page: Pagination): AssociationTimeSeriesResults!
+  phenotypes(page: Page! = {index: 0, size: 10}): DiseasePhenotypePage!
+  associatedTargets(Bs: [String!]! = [], BFilter: String, facetFilters: [String!]! = [], indirectWeight: Float! = 1, datasourcePolicyOverrides: [DatasourcePolicyOverride!]! = [], sort: AssociationSort! = {key: "score", direction: DESCENDING}, page: Page! = {index: 0, size: 10}): TargetAssociationPage!
+  evidences(ensemblIds: [String!]!, datasourceIds: [Datasource!]! = [], page: Page! = {index: 0, size: 10}): EvidencePage!
+  evidenceViews(ensemblIds: [String!]!, enableIndirect: Boolean! = true): EvidenceViews!
+  associationTimeSeries(ensemblId: String!, isDirect: Boolean!, aggregationTypes: [AggregationType!], startYear: Int, endYear: Int, page: Page! = {index: 0, size: 10}): AssociationTimeseriesPage!
+  literatureOcurrences(additionalIds: [String!], startYear: Int, startMonth: Int, endYear: Int, endMonth: Int, page: Page! = {index: 0, size: 10}): PublicationPage!
+  similarEntities(additionalIds: [String!], entityNames: [String!], threshold: Float, page: Page! = {index: 0, size: 10}): SimilarEntityPage!
+  therapeuticAreas: [Disease!]!
+}
+
+type DiseaseAssociation {
+  score: Float!
+  datasourceScores: [Score!]!
+  datatypeScores: [Score!]!
+  disease: Disease
+}
+
+type DiseaseAssociationPage {
+  count: Int!
+  rows: [DiseaseAssociation!]!
 }
 
 type DiseaseCellLine {
-  tissueId: String
   id: String
-  tissue: String
   name: String
+  tissue: String
+  tissueId: String
 }
 
-type DiseaseHPO {
-  evidence: [DiseaseHPOEvidences!]!
-  phenotypeHPO: HPO
+type DiseasePage {
+  count: Int!
+  rows: [Disease!]!
+  studiesView(enableIndirect: Boolean! = false, sort: [DiseaseStudiesSort!]! = [{key: N_SAMPLES, direction: DESCENDING}], search: DiseaseStudiesSearch, filter: DiseaseStudiesFilter, page: Page! = {index: 0, size: 10}): DiseaseStudyPage!
+}
+
+type DiseasePhenotype {
+  evidence: [PhenotypeEvidence!]!
+  phenotypeHPO: Hpo
   phenotypeEFO: Disease
 }
 
-type DiseaseHPOEvidences {
-  diseaseFromSource: String!
-  qualifierNot: Boolean!
-  frequency: String
-  resource: String!
-  aspect: String
-  diseaseFromSourceId: String!
-  bioCuration: String
-  references: [String!]!
-  sex: String
-  evidenceType: String
-  modifiers: [HPO!]!
-  onset: [HPO!]!
-  frequencyHPO: HPO
+type DiseasePhenotypePage {
+  count: Int!
+  rows: [DiseasePhenotype!]!
 }
 
-type DiseaseHPOs {
+enum DiseaseSearchField {
+  ID
+  NAME
+  DESCRIPTION
+  SYNONYMS
+}
+
+input DiseaseSort {
+  key: DiseaseSortField!
+  direction: SortDirection! = ASCENDING
+}
+
+enum DiseaseSortField {
+  ID
+  NAME
+  IS_THERAPEUTIC_AREA
+}
+
+input DiseaseStudiesFilter {
+  studyId: StringFilter
+}
+
+input DiseaseStudiesSearch {
+  text: String!
+  fields: [DiseaseStudiesSearchField!]! = [STUDY_ID, TRAIT_FROM_SOURCE, PUBLICATION_FIRST_AUTHOR, PUBLICATION_DATE, PUBLICATION_JOURNAL]
+}
+
+enum DiseaseStudiesSearchField {
+  STUDY_ID
+  TRAIT_FROM_SOURCE
+  PUBLICATION_FIRST_AUTHOR
+  PUBLICATION_DATE
+  PUBLICATION_JOURNAL
+}
+
+input DiseaseStudiesSort {
+  key: DiseaseStudiesSortField!
+  direction: SortDirection! = ASCENDING
+}
+
+enum DiseaseStudiesSortField {
+  N_SAMPLES
+  PUBLICATION_DATE
+}
+
+type DiseaseStudy {
   id: String!
-  count: Long!
-  rows: [DiseaseHPO!]!
+  projectId: String!
+  traitFromSource: String!
+  publicationFirstAuthor: String
+  publicationDate: String
+  publicationJournal: String
+  nSamples: Int
+  cohorts: [String!]!
+  pubmedId: String
+  ldPopulationStructure: [LdPopulationStructure!]!
+  credibleSetsCount: Int!
+  diseaseIds: [String!]!
+  diseaseNames: [String!]!
 }
 
-type DiseaseSynonyms {
-  terms: [String!]!
+type DiseaseStudyPage {
+  count: Int!
+  rows: [DiseaseStudy!]!
+}
+
+type DiseaseSynonym {
   relation: String!
+  terms: [String]!
+}
+
+input DiseasesSearch {
+  text: String!
+  fields: [DiseaseSearchField!]! = [ID, NAME, DESCRIPTION, SYNONYMS]
 }
 
 type Drug {
   id: String!
-  maximumClinicalStage: String!
-  crossReferences: [DrugReferences!]
-  tradeNames: [DrugLabelAndSource!]!
-  molblock: String
-  description: String
-  drugType: String!
-  synonyms: [DrugLabelAndSource!]!
   name: String!
+  synonyms: [DrugLabelAndSource!]!
+  tradeNames: [DrugLabelAndSource!]!
+  drugType: String!
+  crossReferences: [DrugReferences!]!
+  maximumClinicalStage: String!
+  description: String
+  molblock: String
   parentMolecule: Drug
   childMolecules: [Drug!]!
-  drugWarnings: [DrugWarning!]!
-  similarEntities(additionalIds: [String!], entityNames: [String!], threshold: Float, size: Int): [Similarity!]!
-  literatureOcurrences(additionalIds: [String!], startYear: Int, startMonth: Int, endYear: Int, endMonth: Int, cursor: String): Publications!
+  drugWarnings(page: Page! = {index: 0, size: 10}): DrugWarningPage!
+  indications(sort: [DrugIndicationSort!]! = [{key: MAX_CLINICAL_STAGE, direction: DESCENDING}, {key: CLINICAL_REPORT_COUNT, direction: DESCENDING}], search: DrugIndicationSearch, page: Page! = {index: 0, size: 10}): ClinicalIndicationPage!
   mechanismsOfAction: MechanismsOfAction
-  adverseEvents(page: Pagination): AdverseEvents!
-  pharmacogenomics: [Pharmacogenomics!]!
-  indications: clinicalIndicationsFromDrugImp!
+  literatureOcurrences(additionalIds: [String!], startYear: Int, startMonth: Int, endYear: Int, endMonth: Int, page: Page! = {index: 0, size: 10}): PublicationPage!
+  pharmacogenomics(sort: [PharmacogenomicsSort!]! = [{key: EVIDENCE_LEVEL, direction: ASCENDING}], search: PharmacogenomicsSearch, page: Page! = {index: 0, size: 10}): PharmacogenomicsPage!
+  similarEntities(additionalIds: [String!], entityNames: [String!], threshold: Float, page: Page! = {index: 0, size: 10}): SimilarEntityPage!
+  adverseEvents(page: Page! = {index: 0, size: 10}): AdverseEventPage
+}
+
+input DrugIndicationSearch {
+  text: String!
+  fields: [DrugIndicationSearchField!]! = [DISEASE_NAME]
+}
+
+enum DrugIndicationSearchField {
+  DISEASE_NAME
+}
+
+input DrugIndicationSort {
+  key: DrugIndicationSortField!
+  direction: SortDirection! = ASCENDING
+}
+
+enum DrugIndicationSortField {
+  MAX_CLINICAL_STAGE
+  CLINICAL_REPORT_COUNT
+  DISEASE_NAME
 }
 
 type DrugLabelAndSource {
@@ -431,255 +753,1226 @@ type DrugLabelAndSource {
   source: String!
 }
 
+type DrugPage {
+  count: Int!
+  rows: [Drug!]!
+}
+
 type DrugReferences {
-  ids: [String!]!
   source: String!
+  ids: [String!]!
 }
 
 type DrugWarning {
-  efoId: String
-  year: Int
-  id: Long
-  chemblIds: [String!]
   toxicityClass: String
-  efoTerm: String
-  warningType: String!
-  efoIdForWarningClass: String
-  description: String
+  chemblIds: [String!]!
   country: String
-  references: [DrugWarningReference!]
+  description: String
+  id: Int
+  references: [DrugWarningReference!]!
+  warningType: String!
+  year: Int
+  efoTerm: String
+  efoId: String
+  efoIdForWarningClass: String
+}
+
+type DrugWarningPage {
+  count: Int!
+  rows: [DrugWarning!]!
 }
 
 type DrugWarningReference {
   id: String!
-  url: String!
   source: String!
+  url: String!
 }
 
 type DrugWithIdentifiers {
-  drugFromSource: String
-  drugId: String
+  drugId: String!
+  drugFromSource: String!
   drug: Drug
 }
 
 type EnhancerToGene {
-  studyId: String!
-  end: Int!
-  resourceScore: [ResourceScore!]!
-  chromosome: String!
-  meta_total: Long!
-  biosampleFromSourceId: String
-  datasourceId: String!
-  biosampleName: String!
-  distanceToTss: Int!
-  pmid: String!
-  qualityControls: [String!]
-  score: Float!
+  chromosome: Chromosome!
   start: Int!
+  end: Int!
+  biosampleFromSourceId: String
   intervalType: String!
-  target: Target!
+  distanceToTss: Int!
+  score: Float!
+  resourceScore: [ResourceScore!]!
+  datasourceId: String!
+  pmid: String!
+  studyId: String!
+  qualityControls: [String!]!
   biosample: Biosample
+  target: Target
 }
 
-type EnhancerToGenes {
-  count: Long!
+type EnhancerToGenePage {
+  count: Int!
   rows: [EnhancerToGene!]!
 }
 
-union EntityUnionType = Target | Drug | Disease | Variant | Study
+input EnhancerToGeneSearch {
+  text: String!
+  fields: [EnhancerToGeneSearchField!]! = [TARGET_APPROVED_SYMBOL, BIOSAMPLE_ID, BIOSAMPLE_NAME, INTERVAL_TYPE, STUDY_ID]
+}
+
+enum EnhancerToGeneSearchField {
+  TARGET_APPROVED_SYMBOL
+  BIOSAMPLE_ID
+  BIOSAMPLE_NAME
+  INTERVAL_TYPE
+  STUDY_ID
+}
+
+input EnhancerToGeneSort {
+  key: EnhancerToGeneSortField!
+  direction: SortDirection! = ASCENDING
+}
+
+enum EnhancerToGeneSortField {
+  INTERVAL_TYPE
+  DISTANCE_TO_TSS
+  INTERVAL_SIZE
+  SCORE
+}
+
+union EntityObject = Disease | Drug | Study | Target | Variant
+
+enum EntityType {
+  disease
+  drug
+  study
+  target
+  variant
+}
 
 type Evidence {
-  studyCases: Long
-  pathways: [Pathway!]
-  oddsRatio: Float
-  studyOverview: String
-  mutatedSamples: [EvidenceVariation!]
-  targetModulation: String
-  biomarkerList: [NameDescription!]
-  log2FoldChangePercentileRank: Long
-  targetFromSource: String
-  diseaseFromSource: String
-  cohortId: String
-  projectId: String
-  geneticInteractionFDR: Float
-  biomarkers: biomarkers
-  studyStartDate: String
-  resourceScore: Float
-  metaTotal: Int!
-  variantAminoacidDescriptions: [String!]
-  diseaseCellLines: [DiseaseCellLine!]
-  primaryProjectHit: Boolean
-  statisticalMethodOverview: String
-  betaConfidenceIntervalUpper: Float
-  crisprScreenLibrary: String
-  datatypeId: String!
-  targetInModel: String
-  biosamplesFromSource: [String!]
-  diseaseModelAssociatedHumanPhenotypes: [LabelledElement!]
-  datasourceId: String!
-  targetFromSourceId: String
-  clinicalReportId: String
-  validationReadouts: [ValidationReadouts!]
-  log2FoldChangeValue: Float
-  betaConfidenceIntervalLower: Float
-  oddsRatioConfidenceIntervalUpper: Float
-  biologicalModelAllelicComposition: String
-  contrast: String
-  phenotypicConsequenceLogFoldChange: Float
-  clinicalStage: String
-  significantDriverMethods: [String!]
-  publicationDate: String
-  trialWhyStopped: String
-  publicationFirstAuthor: String
-  literature: [String!]
-  studyId: String
-  ancestry: String
-  cohortDescription: String
-  cohortPhenotypes: [String!]
-  cohortShortName: String
-  assays: [assays!]
-  trialStopReasonCategories: [String!]
-  diseaseModelAssociatedModelPhenotypes: [LabelledElement!]
-  pValueExponent: Long
-  qualityControls: [String!]!
-  studySampleSize: Long
-  warningMessage: String
-  confidence: String
-  urls: [LabelledUri!]
-  cellLineBackground: String
-  studyCasesWithQualifyingVariants: Long
-  assessments: [String!]
-  score: Float!
-  releaseVersion: String
-  releaseDate: String
-  beta: Float
-  evidenceDate: String
-  statisticalMethod: String
-  projectDescription: String
-  biomarkerName: String
-  diseaseFromSourceId: String
-  variantRsId: String
-  alleleOrigins: [String!]
-  cellType: String
-  clinicalSignificances: [String!]
-  geneticInteractionType: String
-  targetRole: String
-  primaryProjectId: String
   id: String!
-  directionOnTrait: String
-  interactingTargetRole: String
-  statisticalTestTail: String
-  biologicalModelGeneticBackground: String
-  textMiningSentences: [EvidenceTextMiningSentence!]
-  directionOnTarget: String
-  diseaseFromSourceMappedId: String
+  alleleOrigins: [String!]!
+  allelicRequirements: [String!]!
+  ancestry: String
   ancestryId: String
-  drugFromSource: String
-  pValueMantissa: Float
-  reactionId: String
-  allelicRequirements: [String!]
-  geneticInteractionScore: Float
-  publicationYear: Long
-  interactingTargetFromSourceId: String
-  reactionName: String
-  oddsRatioConfidenceIntervalLower: Float
-  phenotypicConsequencePValue: Float
+  assays: [Assay!]!
+  assessments: [String!]!
+  beta: Float
+  betaConfidenceIntervalLower: Float
+  betaConfidenceIntervalUpper: Float
+  biologicalModelAllelicComposition: String
+  biologicalModelGeneticBackground: String
   biologicalModelId: String
-  target: Target!
-  disease: Disease!
+  biomarkerList: [NameDescription!]!
+  biomarkerName: String
+  biomarkers: Biomarkers!
+  biosamplesFromSource: [String!]!
+  cellLineBackground: String
+  cellType: String
+  clinicalReportId: String
+  clinicalSignificances: [String!]!
+  clinicalStage: String
+  cohortDescription: String
+  cohortId: String
+  cohortPhenotypes: [String!]!
+  cohortShortName: String
+  confidence: String
+  contrast: String
+  crisprScreenLibrary: String
+  datasourceId: String!
+  datatypeId: String!
+  directionOnTarget: String
+  directionOnTrait: String
+  diseaseCellLines: [DiseaseCellLine!]!
+  diseaseFromSource: String
+  diseaseFromSourceId: String
+  diseaseFromSourceMappedId: String
+  diseaseModelAssociatedHumanPhenotypes: [LabelledElement!]!
+  diseaseModelAssociatedModelPhenotypes: [LabelledElement!]!
+  drugFromSource: String
+  evidenceDate: String
+  geneticInteractionType: String
+  geneticInteractionScore: Float
+  interactingTargetFromSourceId: String
+  interactingTargetRole: String
+  literature: [String!]!
+  log2FoldChangePercentileRank: Int
+  mutatedSamples: [EvidenceVariation!]!
+  oddsRatio: Float
+  oddsRatioConfidenceIntervalLower: Float
+  oddsRatioConfidenceIntervalUpper: Float
+  pValueExponent: Int
+  pValueMantissa: Float
+  pathways: [Pathway!]!
+  phenotypicConsequenceLogFoldChange: Float
+  phenotypicConsequencePValue: Float
+  phenotypicConsequenceScore: Float
+  primaryProjectHit: Boolean
+  primaryProjectId: String
+  projectDescription: String
+  projectId: String
+  publicationDate: String
+  publicationFirstAuthor: String
+  publicationYear: Int
+  qualityControls: [String!]!
+  reactionId: String
+  reactionName: String
+  releaseDate: String
+  releaseVersion: String
+  resourceScore: Float
+  score: Float!
+  significantDriverMethods: [String!]!
+  statisticalMethod: String
+  statisticalMethodOverview: String
+  statisticalTestTail: String
+  studyCases: Int
+  studyCasesWithQualifyingVariants: Int
+  studyId: String
+  studyOverview: String
+  studySampleSize: Int
+  studyStartDate: String
+  targetFromSource: String
+  targetFromSourceId: String
+  targetInModel: String
+  targetModulation: String
+  targetRole: String
+  textMiningSentences: [EvidenceTextMiningSentence!]!
+  trialStopReasonCategories: [String!]!
+  trialWhyStopped: String
+  urls: [LabelledUri!]!
+  variantAminoacidDescriptions: [String!]!
+  variantRsId: String
+  warningMessage: String @deprecated(reason: "empty")
+  disease: Disease
   credibleSet: CredibleSet
   variant: Variant
+  target: Target
   drug: Drug
-  drugResponse: Disease
+  drugResponse: Drug
   variantFunctionalConsequence: SequenceOntologyTerm
-  variantFunctionalConsequenceFromQtlId: SequenceOntologyTerm
-  pubMedCentralIds: [String!]
+  variantFunctionalConsequenceFromQtl: SequenceOntologyTerm
 }
 
-type EvidenceSource {
-  datatype: String!
-  datasource: String!
+type EvidenceCancerBiomarkers {
+  id: String!
+  score: Float!
+  diseaseId: String!
+  diseaseName: String!
+  diseaseFromSource: String
+  targetId: String!
+  targetApprovedSymbol: String!
+  biomarkerName: String
+  biomarkerGeneticVariations: [EvidenceCancerBiomarkersGeneticVariation!]!
+  biomarkerGeneExpressions: [EvidenceCancerBiomarkersGeneExpression!]!
+  drugId: String
+  drugName: String
+  drugFromSource: String
+  drugResponseId: String
+  drugResponseName: String
+  confidence: String
+  literature: [String!]!
+  urls: [LabelledUri!]!
 }
 
-type EvidenceTextMiningSentence {
+type EvidenceCancerBiomarkersGeneExpression {
+  name: String
+  id: String
+  label: String
+}
+
+type EvidenceCancerBiomarkersGeneticVariation {
+  id: String
+  name: String
+  functionalConsequenceId: String
+  functionalConsequenceLabel: String
+}
+
+type EvidenceCancerBiomarkersPage {
+  count: Int!
+  rows: [EvidenceCancerBiomarkers!]!
+}
+
+input EvidenceCancerBiomarkersSearch {
   text: String!
-  dEnd: Long!
-  section: String!
-  tEnd: Long!
-  dStart: Long!
-  tStart: Long!
+  fields: [EvidenceCancerBiomarkersSearchField!]! = [DISEASE_NAME, BIOMARKER_NAME, DRUG_NAME, DRUG_FROM_SOURCE, DRUG_RESPONSE_NAME, CONFIDENCE]
 }
 
-type EvidenceVariation {
-  numberSamplesTested: Long
-  numberMutatedSamples: Long
-  numberSamplesWithMutationType: Long
-  functionalConsequence: SequenceOntologyTerm
+enum EvidenceCancerBiomarkersSearchField {
+  DISEASE_NAME
+  BIOMARKER_NAME
+  DRUG_NAME
+  DRUG_FROM_SOURCE
+  DRUG_RESPONSE_NAME
+  CONFIDENCE
 }
 
-type Evidences {
-  cursor: String
+type EvidenceCancerGeneCensus {
+  id: String!
+  score: Float!
+  diseaseId: String!
+  diseaseName: String!
+  targetId: String!
+  targetApprovedSymbol: String!
+  mutatedSamples: [EvidenceCancerGeneCensusMutation!]!
+  mutatedSamplesRatio: Float!
+  literature: [String!]!
+}
+
+type EvidenceCancerGeneCensusMutation {
+  functionalConsequenceId: String
+  functionalConsequenceLabel: String
+  numberMutatedSamples: Int
+  numberSamplesTested: Int
+  numberSamplesWithMutationType: Int
+}
+
+type EvidenceCancerGeneCensusPage {
+  count: Int!
+  rows: [EvidenceCancerGeneCensus!]!
+}
+
+input EvidenceCancerGeneCensusSearch {
+  text: String!
+  fields: [EvidenceCancerGeneCensusSearchField!]! = [DISEASE_NAME, MUTATION_TYPES, LITERATURE]
+}
+
+enum EvidenceCancerGeneCensusSearchField {
+  DISEASE_NAME
+  MUTATION_TYPES
+  LITERATURE
+}
+
+input EvidenceCancerGeneCensusSort {
+  key: EvidenceCancerGeneCensusSortField!
+  direction: SortDirection! = ASCENDING
+}
+
+enum EvidenceCancerGeneCensusSortField {
+  MUTATED_SAMPLES
+}
+
+type EvidenceClinGen {
+  id: String!
+  score: Float!
+  diseaseId: String!
+  diseaseName: String!
+  diseaseFromSource: String
+  targetId: String!
+  allelicRequirements: [String!]!
+  confidence: String
+}
+
+type EvidenceClinGenPage {
+  count: Int!
+  rows: [EvidenceClinGen!]!
+}
+
+input EvidenceClinGenSearch {
+  text: String!
+  fields: [EvidenceClinGenSearchField!]! = [DISEASE_FROM_SOURCE, ALLELIC_REQUIREMENTS, CONFIDENCE]
+}
+
+enum EvidenceClinGenSearchField {
+  DISEASE_FROM_SOURCE
+  ALLELIC_REQUIREMENTS
+  CONFIDENCE
+}
+
+input EvidenceClinGenSort {
+  key: EvidenceClinGenSortField!
+  direction: SortDirection! = ASCENDING
+}
+
+enum EvidenceClinGenSortField {
+  SCORE
+}
+
+type EvidenceClinicalPrecedence {
+  id: String!
+  score: Float!
+  diseaseId: String!
+  diseaseName: String!
+  targetId: String!
+  targetApprovedSymbol: String!
+  drugId: String
+  drugName: String
+  drugTargetIds: [String!]!
+  drugTargetSymbols: [String!]!
+  directionOnTarget: String
+  directionOnTrait: String
+  clinicalStage: String
+  clinicalReportId: String
+  studyStartDate: String
+}
+
+type EvidenceClinicalPrecedencePage {
+  count: Int!
+  rows: [EvidenceClinicalPrecedence!]!
+}
+
+input EvidenceClinicalPrecedenceSearch {
+  text: String!
+  fields: [EvidenceClinicalPrecedenceSearchField!]! = [DISEASE_NAME, TARGET_APPROVED_SYMBOL, DRUG_TARGET_SYMBOLS, DRUG_NAME, DIRECTION_ON_TARGET, DIRECTION_ON_TRAIT, CLINICAL_STAGE, CLINICAL_REPORT_ID, STUDY_START_DATE]
+}
+
+enum EvidenceClinicalPrecedenceSearchField {
+  DISEASE_NAME
+  TARGET_APPROVED_SYMBOL
+  DRUG_TARGET_SYMBOLS
+  DRUG_NAME
+  DIRECTION_ON_TARGET
+  DIRECTION_ON_TRAIT
+  CLINICAL_STAGE
+  CLINICAL_REPORT_ID
+  STUDY_START_DATE
+}
+
+input EvidenceClinicalPrecedenceSort {
+  key: EvidenceClinicalPrecedenceSortField!
+  direction: SortDirection! = ASCENDING
+}
+
+enum EvidenceClinicalPrecedenceSortField {
+  SCORE
+  CLINICAL_STAGE
+  STUDY_START_DATE
+}
+
+type EvidenceCrispr {
+  id: String!
+  score: Float!
+  diseaseId: String!
+  diseaseName: String!
+  diseaseFromSource: String
+  targetId: String!
+  targetApprovedSymbol: String!
+  diseaseCellLines: [DiseaseCellLine!]!
+  resourceScore: Float
+  literature: [String!]!
+}
+
+type EvidenceCrisprPage {
+  count: Int!
+  rows: [EvidenceCrispr!]!
+}
+
+type EvidenceCrisprScreen {
+  id: String!
+  score: Float!
+  diseaseId: String!
+  diseaseName: String!
+  diseaseFromSource: String
+  diseaseFromSourceMappedId: String
+  targetId: String!
+  targetApprovedSymbol: String!
+  targetFromSourceId: String
+  datasourceId: String!
+  datatypeId: String!
+  projectId: String
+  studyId: String
+  studyOverview: String
+  contrast: String
+  cellType: String
+  crisprScreenLibrary: String
+  statisticalTestTail: String
+  phenotypicConsequenceScore: Float
+  resourceScore: Float
+  literature: [String!]!
+}
+
+type EvidenceCrisprScreenPage {
+  count: Int!
+  rows: [EvidenceCrisprScreen!]!
+}
+
+input EvidenceCrisprScreenSearch {
+  text: String!
+  fields: [EvidenceCrisprScreenSearchField!]! = [DISEASE_FROM_SOURCE, STUDY_ID, CONTRAST, STUDY_OVERVIEW, CELL_TYPE, SOURCE]
+}
+
+enum EvidenceCrisprScreenSearchField {
+  DISEASE_FROM_SOURCE
+  STUDY_ID
+  CONTRAST
+  STUDY_OVERVIEW
+  CELL_TYPE
+  SOURCE
+}
+
+input EvidenceCrisprScreenSort {
+  key: EvidenceCrisprScreenSortField!
+  direction: SortDirection! = ASCENDING
+}
+
+enum EvidenceCrisprScreenSortField {
+  SCORE
+  SIGNIFICANCE
+}
+
+input EvidenceCrisprSearch {
+  text: String!
+  fields: [EvidenceCrisprSearchField!]! = [DISEASE_NAME, DISEASE_FROM_SOURCE]
+}
+
+enum EvidenceCrisprSearchField {
+  DISEASE_NAME
+  DISEASE_FROM_SOURCE
+}
+
+input EvidenceCrisprSort {
+  key: EvidenceCrisprSortField!
+  direction: SortDirection! = ASCENDING
+}
+
+enum EvidenceCrisprSortField {
+  SCORE
+}
+
+type EvidenceEuropePmc {
+  id: String!
+  score: Float!
+  diseaseId: String!
+  diseaseName: String!
+  targetId: String!
+  targetApprovedSymbol: String!
+  literature: [String!]!
+  pmcIds: [String!]!
+  publicationYear: Int
+  textMiningSentences: [EvidenceTextMiningSentence!]!
+  resourceScore: Float
+}
+
+type EvidenceEuropePmcPage {
+  count: Int!
+  rows: [EvidenceEuropePmc!]!
+}
+
+type EvidenceEva {
+  id: String!
+  score: Float!
+  diseaseId: String!
+  diseaseName: String!
+  diseaseFromSource: String
+  targetId: String!
+  variantId: String
+  variantChromosome: Chromosome
+  variantPosition: Int
+  variantReferenceAllele: String
+  variantAlternateAllele: String
+  variantHgvsId: String
+  variantRsId: String
+  studyId: String
+  variantFunctionalConsequenceId: String
+  variantFunctionalConsequenceLabel: String
+  directionOnTarget: String
+  directionOnTrait: String
+  clinicalSignificances: [String!]!
+  allelicRequirements: [String!]!
+  alleleOrigins: [String!]!
+  confidence: String
+  literature: [String!]!
+  cohortPhenotypes: [String!]!
+}
+
+type EvidenceEvaPage {
+  count: Int!
+  rows: [EvidenceEva!]!
+}
+
+type EvidenceEvaSomatic {
+  id: String!
+  score: Float!
+  diseaseId: String!
+  diseaseName: String!
+  diseaseFromSource: String
+  targetId: String!
+  variantId: String
+  variantChromosome: Chromosome
+  variantPosition: Int
+  variantReferenceAllele: String
+  variantAlternateAllele: String
+  variantHgvsId: String
+  variantRsId: String
+  studyId: String
+  variantFunctionalConsequenceId: String
+  variantFunctionalConsequenceLabel: String
+  directionOnTarget: String
+  directionOnTrait: String
+  clinicalSignificances: [String!]!
+  allelicRequirements: [String!]!
+  alleleOrigins: [String!]!
+  confidence: String
+  literature: [String!]!
+  cohortPhenotypes: [String!]!
+}
+
+type EvidenceEvaSomaticPage {
+  count: Int!
+  rows: [EvidenceEvaSomatic!]!
+}
+
+input EvidenceEvaSort {
+  key: EvidenceEvaSortField!
+  direction: SortDirection! = ASCENDING
+}
+
+enum EvidenceEvaSortField {
+  SCORE
+}
+
+type EvidenceExpressionAtlas {
+  id: String!
+  score: Float!
+  diseaseId: String!
+  diseaseName: String!
+  diseaseFromSource: String
+  targetId: String!
+  targetApprovedSymbol: String!
+  studyId: String
+  studyOverview: String
+  contrast: String
+  confidence: String
+  log2FoldChangeValue: Float
+  log2FoldChangePercentileRank: Int
+  resourceScore: Float
+}
+
+type EvidenceExpressionAtlasPage {
+  count: Int!
+  rows: [EvidenceExpressionAtlas!]!
+}
+
+input EvidenceExpressionAtlasSearch {
+  text: String!
+  fields: [EvidenceExpressionAtlasSearchField!]! = [DISEASE_NAME, STUDY_ID, CONTRAST, CONFIDENCE]
+}
+
+enum EvidenceExpressionAtlasSearchField {
+  DISEASE_NAME
+  STUDY_ID
+  CONTRAST
+  CONFIDENCE
+}
+
+input EvidenceExpressionAtlasSort {
+  key: EvidenceExpressionAtlasSortField!
+  direction: SortDirection! = ASCENDING
+}
+
+enum EvidenceExpressionAtlasSortField {
+  SCORE
+  LOG2_FOLD_CHANGE
+  PERCENTILE
+  P_VALUE
+}
+
+type EvidenceGene2Phenotype {
+  id: String!
+  score: Float!
+  diseaseId: String!
+  diseaseName: String!
+  diseaseFromSource: String
+  targetId: String!
+  targetApprovedSymbol: String!
+  targetFromSourceId: String
+  variantFunctionalConsequenceId: String
+  variantFunctionalConsequenceLabel: String
+  directionOnTarget: String
+  directionOnTrait: String
+  allelicRequirements: [String!]!
+  studyId: String
+  confidence: String
+  literature: [String!]!
+}
+
+type EvidenceGene2PhenotypePage {
+  count: Int!
+  rows: [EvidenceGene2Phenotype!]!
+}
+
+input EvidenceGene2PhenotypeSearch {
+  text: String!
+  fields: [EvidenceGene2PhenotypeSearchField!]! = [DISEASE_NAME, DISEASE_FROM_SOURCE, VARIANT_FUNCTIONAL_CONSEQUENCE_LABEL, ALLELIC_REQUIREMENTS, STUDY_ID, CONFIDENCE]
+}
+
+enum EvidenceGene2PhenotypeSearchField {
+  DISEASE_NAME
+  DISEASE_FROM_SOURCE
+  VARIANT_FUNCTIONAL_CONSEQUENCE_LABEL
+  ALLELIC_REQUIREMENTS
+  STUDY_ID
+  CONFIDENCE
+}
+
+input EvidenceGene2PhenotypeSort {
+  key: EvidenceGene2PhenotypeSortField!
+  direction: SortDirection! = ASCENDING
+}
+
+enum EvidenceGene2PhenotypeSortField {
+  SCORE
+}
+
+type EvidenceGeneBurden {
+  id: String!
+  score: Float!
+  diseaseId: String!
+  diseaseName: String!
+  diseaseFromSource: String
+  targetId: String!
+  targetApprovedSymbol: String!
+  targetFromSourceId: String
+  releaseVersion: String
+  urls: [String!]!
+  directionOnTarget: String
+  directionOnTrait: String
+  allelicRequirements: [String!]!
+  studyId: String
+  ancestry: String
+  ancestryId: String
+  resourceScore: Float
+  cohortId: String
+  projectId: String
+  statisticalMethod: String
+  statisticalMethodOverview: String
+  studyCases: Int
+  studyCasesWithQualifyingVariants: Int
+  studySampleSize: Int
+  oddsRatio: Float
+  oddsRatioConfidenceIntervalLower: Float
+  oddsRatioConfidenceIntervalUpper: Float
+  beta: Float
+  betaConfidenceIntervalLower: Float
+  betaConfidenceIntervalUpper: Float
+  pValueMantissa: Float
+  pValueExponent: Int
+  literature: [String!]!
+}
+
+type EvidenceGeneBurdenPage {
+  count: Int!
+  rows: [EvidenceGeneBurden!]!
+}
+
+input EvidenceGeneBurdenSearch {
+  text: String!
+  fields: [EvidenceGeneBurdenSearchField!]! = [DISEASE_NAME, DISEASE_FROM_SOURCE, COHORT_ID, PROJECT_ID, ANCESTRY, ANCESTRY_ID, STATISTICAL_METHOD, ALLELIC_REQUIREMENTS]
+}
+
+enum EvidenceGeneBurdenSearchField {
+  DISEASE_NAME
+  DISEASE_FROM_SOURCE
+  COHORT_ID
+  PROJECT_ID
+  ANCESTRY
+  ANCESTRY_ID
+  STATISTICAL_METHOD
+  ALLELIC_REQUIREMENTS
+}
+
+input EvidenceGeneBurdenSort {
+  key: EvidenceGeneBurdenSortField!
+  direction: SortDirection! = ASCENDING
+}
+
+enum EvidenceGeneBurdenSortField {
+  SCORE
+  CASES_WITH_QUALIFYING_VARIANTS
+  CASES
+  SAMPLE_SIZE
+  ODDS_RATIO
+  BETA
+  P_VALUE
+}
+
+type EvidenceGenomicsEnglandPanelApp {
+  id: String!
+  score: Float!
+  diseaseId: String!
+  diseaseName: String!
+  targetId: String!
+  targetApprovedSymbol: String!
+  allelicRequirements: [String!]!
+  panelId: String
+  panelName: String
+  confidence: String
+  literature: [String!]!
+}
+
+type EvidenceGenomicsEnglandPanelAppPage {
+  count: Int!
+  rows: [EvidenceGenomicsEnglandPanelApp!]!
+}
+
+input EvidenceGenomicsEnglandPanelAppSearch {
+  text: String!
+  fields: [EvidenceGenomicsEnglandPanelAppSearchField!]! = [DISEASE_NAME, TARGET_APPROVED_SYMBOL, ALLELIC_REQUIREMENTS, PANEL_NAME]
+}
+
+enum EvidenceGenomicsEnglandPanelAppSearchField {
+  DISEASE_NAME
+  TARGET_APPROVED_SYMBOL
+  ALLELIC_REQUIREMENTS
+  PANEL_NAME
+}
+
+input EvidenceGenomicsEnglandPanelAppSort {
+  key: EvidenceGenomicsEnglandPanelAppSortField!
+  direction: SortDirection! = ASCENDING
+}
+
+enum EvidenceGenomicsEnglandPanelAppSortField {
+  SCORE
+  CONFIDENCE
+}
+
+type EvidenceGwasCredibleSets {
+  id: String!
+  score: Float!
+  diseaseId: String!
+  diseaseName: String!
+  targetId: String!
+  credibleSetId: String
+  leadVariantId: String!
+  leadChromosome: Chromosome!
+  leadPosition: Int!
+  leadReferenceAllele: String!
+  leadAlternateAllele: String!
+  pValueMantissa: Float
+  pValueExponent: Int
+  beta: Float
+  fineMappingMethod: FineMappingMethod!
+  confidence: Int!
+  studyId: String!
+  traitFromSource: String!
+  projectId: String!
+  publicationFirstAuthor: String
+  publicationDate: String
+  pubmedId: String
+  nSamples: Int
+}
+
+type EvidenceGwasCredibleSetsPage {
+  count: Int!
+  rows: [EvidenceGwasCredibleSets!]!
+}
+
+input EvidenceGwasCredibleSetsSearch {
+  text: String!
+  fields: [EvidenceGwasCredibleSetsSearchField!]! = [LEAD_VARIANT_ID, TRAIT_FROM_SOURCE, DISEASE_NAME, STUDY_ID, FINE_MAPPING_METHOD, PUBLICATION_FIRST_AUTHOR, PUBLICATION_DATE]
+}
+
+enum EvidenceGwasCredibleSetsSearchField {
+  LEAD_VARIANT_ID
+  TRAIT_FROM_SOURCE
+  DISEASE_NAME
+  STUDY_ID
+  FINE_MAPPING_METHOD
+  PUBLICATION_FIRST_AUTHOR
+  PUBLICATION_DATE
+}
+
+input EvidenceGwasCredibleSetsSort {
+  key: EvidenceGwasCredibleSetsSortField!
+  direction: SortDirection! = ASCENDING
+}
+
+enum EvidenceGwasCredibleSetsSortField {
+  SCORE
+  LEAD_VARIANT
+  SAMPLE_SIZE
+  P_VALUE
+  BETA
+  CONFIDENCE
+}
+
+type EvidenceImpc {
+  id: String!
+  score: Float!
+  diseaseId: String!
+  diseaseName: String!
+  diseaseFromSource: String
+  targetId: String!
+  targetApprovedSymbol: String!
+  targetInModel: String
+  directionOnTarget: String
+  directionOnTrait: String
+  biologicalModelId: String
+  biologicalModelGeneticBackground: String
+  biologicalModelAllelicComposition: String
+  diseaseModelAssociatedModelPhenotypes: [LabelledElement!]!
+  diseaseModelAssociatedHumanPhenotypes: [LabelledElement!]!
+}
+
+type EvidenceImpcPage {
+  count: Int!
+  rows: [EvidenceImpc!]!
+}
+
+type EvidenceIntogen {
+  id: String!
+  score: Float!
+  diseaseId: String!
+  diseaseName: String!
+  diseaseFromSource: String
+  targetId: String!
+  targetApprovedSymbol: String!
+  mutatedSamples: [EvidenceIntogenMutatedSamples!]!
+  resourceScore: Float
+  significantDriverMethods: [String!]!
+  cohortId: String
+  cohortShortName: String
+  cohortDescription: String
+}
+
+type EvidenceIntogenMutatedSamples {
+  functionalConsequenceId: String
+  functionalConsequenceLabel: String
+  numberMutatedSamples: Int
+  numberSamplesTested: Int
+  numberSamplesWithMutationType: Int
+}
+
+type EvidenceIntogenPage {
+  count: Int!
+  rows: [EvidenceIntogen!]!
+}
+
+input EvidenceIntogenSearch {
+  text: String!
+  fields: [EvidenceIntogenSearchField!]! = [DISEASE_NAME, COHORT_SHORT_NAME, COHORT_DESCRIPTION]
+}
+
+enum EvidenceIntogenSearchField {
+  DISEASE_NAME
+  COHORT_SHORT_NAME
+  COHORT_DESCRIPTION
+}
+
+input EvidenceIntogenSort {
+  key: EvidenceIntogenSortField!
+  direction: SortDirection! = ASCENDING
+}
+
+enum EvidenceIntogenSortField {
+  SCORE
+  P_VALUE
+}
+
+type EvidenceOrphanet {
+  id: String!
+  score: Float!
+  diseaseId: String!
+  diseaseName: String!
+  diseaseFromSource: String
+  targetId: String!
+  targetApprovedSymbol: String!
+  targetApprovedName: String!
+  variantFunctionalConsequenceId: String
+  variantFunctionalConsequenceLabel: String
+  directionOnTarget: String
+  directionOnTrait: String
+  alleleOrigins: [String!]!
+  confidence: String
+  literature: [String!]!
+}
+
+type EvidenceOrphanetPage {
+  count: Int!
+  rows: [EvidenceOrphanet!]!
+}
+
+input EvidenceOrphanetSearch {
+  text: String!
+  fields: [EvidenceOrphanetSearchField!]! = [DISEASE_FROM_SOURCE, TARGET_APPROVED_NAME, VARIANT_FUNCTIONAL_CONSEQUENCE_LABEL, ALLELE_ORIGINS]
+}
+
+enum EvidenceOrphanetSearchField {
+  DISEASE_FROM_SOURCE
+  TARGET_APPROVED_NAME
+  VARIANT_FUNCTIONAL_CONSEQUENCE_LABEL
+  ALLELE_ORIGINS
+}
+
+input EvidenceOrphanetSort {
+  key: EvidenceOrphanetSortField!
+  direction: SortDirection! = ASCENDING
+}
+
+enum EvidenceOrphanetSortField {
+  SCORE
+}
+
+type EvidencePage {
   count: Int!
   rows: [Evidence!]!
 }
 
-type GeneEssentialityScreen {
+type EvidenceReactome {
+  id: String!
+  score: Float!
+  diseaseId: String!
+  diseaseName: String!
   diseaseFromSource: String
-  diseaseCellLineId: String
-  mutation: String
-  depmapId: String
-  geneEffect: Float
+  targetId: String!
+  targetApprovedSymbol: String!
+  targetFromSourceId: String
+  pathways: [Pathway!]!
+  reactionId: String
+  reactionName: String
+  targetModulation: String
+  variantAminoacidDescriptions: [String!]!
+  literature: [String!]!
+}
+
+type EvidenceReactomePage {
+  count: Int!
+  rows: [EvidenceReactome!]!
+}
+
+input EvidenceReactomeSearch {
+  text: String!
+  fields: [EvidenceReactomeSearchField!]! = [DISEASE_NAME, PATHWAY_NAMES, REACTION_NAME, TARGET_FROM_SOURCE_ID, TARGET_MODULATION]
+}
+
+enum EvidenceReactomeSearchField {
+  DISEASE_NAME
+  PATHWAY_NAMES
+  REACTION_NAME
+  TARGET_FROM_SOURCE_ID
+  TARGET_MODULATION
+}
+
+input EvidenceReactomeSort {
+  key: EvidenceReactomeSortField!
+  direction: SortDirection! = ASCENDING
+}
+
+enum EvidenceReactomeSortField {
+  SCORE
+}
+
+type EvidenceSource {
+  datasource: String!
+  datatype: String!
+}
+
+type EvidenceTextMiningSentence {
+  dEnd: Int!
+  tEnd: Int!
+  dStart: Int!
+  tStart: Int!
+  section: String!
+  text: String!
+}
+
+type EvidenceUniprotLiterature {
+  id: String!
+  score: Float!
+  diseaseId: String!
+  diseaseName: String!
+  diseaseFromSource: String
+  targetId: String!
+  targetApprovedSymbol: String!
+  targetFromSourceId: String
+  studyId: String
+  confidence: String
+  literature: [String!]!
+}
+
+type EvidenceUniprotLiteraturePage {
+  count: Int!
+  rows: [EvidenceUniprotLiterature!]!
+}
+
+input EvidenceUniprotLiteratureSearch {
+  text: String!
+  fields: [EvidenceUniprotLiteratureSearchField!]! = [DISEASE_NAME, DISEASE_FROM_SOURCE, TARGET_FROM_SOURCE_ID]
+}
+
+enum EvidenceUniprotLiteratureSearchField {
+  DISEASE_NAME
+  DISEASE_FROM_SOURCE
+  TARGET_FROM_SOURCE_ID
+}
+
+input EvidenceUniprotLiteratureSort {
+  key: EvidenceUniprotLiteratureSortField!
+  direction: SortDirection! = ASCENDING
+}
+
+enum EvidenceUniprotLiteratureSortField {
+  SCORE
+}
+
+type EvidenceUniprotVariants {
+  id: String!
+  score: Float!
+  diseaseId: String!
+  diseaseName: String!
+  diseaseFromSource: String
+  targetId: String!
+  targetApprovedSymbol: String!
+  targetFromSourceId: String
+  variantId: String
+  variantHgvsId: String
+  variantRsId: String
+  variantAminoAcidChange: String
+  variantConsequenceId: String
+  variantConsequenceLabel: String
+  confidence: String
+  literature: [String!]!
+}
+
+type EvidenceUniprotVariantsPage {
+  count: Int!
+  rows: [EvidenceUniprotVariants!]!
+}
+
+input EvidenceUniprotVariantsSearch {
+  text: String!
+  fields: [EvidenceUniprotVariantsSearchField!]! = [DISEASE_NAME, DISEASE_FROM_SOURCE, TARGET_FROM_SOURCE_ID, VARIANT_ID, VARIANT_RS_ID, VARIANT_AMINO_ACID_CHANGE, VARIANT_CONSEQUENCE_LABEL, CONFIDENCE]
+}
+
+enum EvidenceUniprotVariantsSearchField {
+  DISEASE_NAME
+  DISEASE_FROM_SOURCE
+  TARGET_FROM_SOURCE_ID
+  VARIANT_ID
+  VARIANT_RS_ID
+  VARIANT_AMINO_ACID_CHANGE
+  VARIANT_CONSEQUENCE_LABEL
+  CONFIDENCE
+}
+
+input EvidenceUniprotVariantsSort {
+  key: EvidenceUniprotVariantsSortField!
+  direction: SortDirection! = ASCENDING
+}
+
+enum EvidenceUniprotVariantsSortField {
+  SCORE
+  VARIANT
+}
+
+type EvidenceVariation {
+  numberMutatedSamples: Int
+  numberSamplesTested: Int
+  numberSamplesWithMutationType: Int
+  functionalConsequence: SequenceOntologyTerm
+}
+
+type EvidenceViews {
+  clinicalPrecedence(sort: [EvidenceClinicalPrecedenceSort!]! = [{key: SCORE, direction: DESCENDING}], search: EvidenceClinicalPrecedenceSearch, page: Page! = {index: 0, size: 10}): EvidenceClinicalPrecedencePage!
+  gwasCredibleSets(sort: [EvidenceGwasCredibleSetsSort!]! = [{key: SCORE, direction: DESCENDING}], search: EvidenceGwasCredibleSetsSearch, page: Page! = {index: 0, size: 10}): EvidenceGwasCredibleSetsPage!
+  geneBurden(sort: [EvidenceGeneBurdenSort!]! = [{key: SCORE, direction: DESCENDING}], search: EvidenceGeneBurdenSearch, page: Page! = {index: 0, size: 10}): EvidenceGeneBurdenPage!
+  gene2Phenotype(sort: [EvidenceGene2PhenotypeSort!]! = [{key: SCORE, direction: DESCENDING}], search: EvidenceGene2PhenotypeSearch, page: Page! = {index: 0, size: 10}): EvidenceGene2PhenotypePage!
+  uniprotLiterature(sort: [EvidenceUniprotLiteratureSort!]! = [{key: SCORE, direction: DESCENDING}], search: EvidenceUniprotLiteratureSearch, page: Page! = {index: 0, size: 10}): EvidenceUniprotLiteraturePage!
+  uniprotVariants(sort: [EvidenceUniprotVariantsSort!]! = [{key: SCORE, direction: DESCENDING}], search: EvidenceUniprotVariantsSearch, page: Page! = {index: 0, size: 10}): EvidenceUniprotVariantsPage!
+  genomicsEnglandPanelApp(sort: [EvidenceGenomicsEnglandPanelAppSort!]! = [{key: SCORE, direction: DESCENDING}], search: EvidenceGenomicsEnglandPanelAppSearch, page: Page! = {index: 0, size: 10}): EvidenceGenomicsEnglandPanelAppPage!
+  expressionAtlas(sort: [EvidenceExpressionAtlasSort!]! = [{key: SCORE, direction: DESCENDING}], search: EvidenceExpressionAtlasSearch, page: Page! = {index: 0, size: 10}): EvidenceExpressionAtlasPage!
+  crispr(sort: [EvidenceCrisprSort!]! = [{key: SCORE, direction: DESCENDING}], search: EvidenceCrisprSearch, page: Page! = {index: 0, size: 10}): EvidenceCrisprPage!
+  cancerBiomarkers(search: EvidenceCancerBiomarkersSearch, page: Page! = {index: 0, size: 10}): EvidenceCancerBiomarkersPage!
+  crisprScreen(sort: [EvidenceCrisprScreenSort!]! = [{key: SCORE, direction: DESCENDING}], search: EvidenceCrisprScreenSearch, page: Page! = {index: 0, size: 10}): EvidenceCrisprScreenPage!
+  reactome(sort: [EvidenceReactomeSort!]! = [{key: SCORE, direction: DESCENDING}], search: EvidenceReactomeSearch, page: Page! = {index: 0, size: 10}): EvidenceReactomePage!
+  orphanet(sort: [EvidenceOrphanetSort!]! = [{key: SCORE, direction: DESCENDING}], search: EvidenceOrphanetSearch, page: Page! = {index: 0, size: 10}): EvidenceOrphanetPage!
+  cancerGeneCensus(sort: [EvidenceCancerGeneCensusSort!]! = [{key: MUTATED_SAMPLES, direction: DESCENDING}], search: EvidenceCancerGeneCensusSearch, page: Page! = {index: 0, size: 10}): EvidenceCancerGeneCensusPage!
+  clingen(sort: [EvidenceClinGenSort!]! = [{key: SCORE, direction: DESCENDING}], search: EvidenceClinGenSearch, page: Page! = {index: 0, size: 10}): EvidenceClinGenPage!
+  eva(sort: [EvidenceEvaSort!]! = [{key: SCORE, direction: DESCENDING}], page: Page! = {index: 0, size: 10}): EvidenceEvaPage!
+  evaSomatic(page: Page! = {index: 0, size: 10}): EvidenceEvaSomaticPage!
+  europePmc(page: Page! = {index: 0, size: 10}): EvidenceEuropePmcPage!
+  intogen(sort: [EvidenceIntogenSort!]! = [{key: SCORE, direction: DESCENDING}], search: EvidenceIntogenSearch, page: Page! = {index: 0, size: 10}): EvidenceIntogenPage!
+  impc(page: Page! = {index: 0, size: 10}): EvidenceImpcPage!
+}
+
+type Exon {
+  exonId: String!
+  start: Int!
+  end: Int!
+  chromosome: String!
+  strand: Strand!
+}
+
+enum FacetEntity {
+  disease
+  target
+}
+
+enum FineMappingMethod {
+  PICS
+  SuSiE
+  SuSiE_inf
+}
+
+type Flag {
+  label: String
+  value: String
+}
+
+enum Flavor {
+  PLATFORM
+  PPP
+}
+
+type GeneEssentialityScreen {
   cellLineName: String
+  depmapId: String
+  diseaseCellLineId: String
+  diseaseFromSource: String
   expression: Float
+  geneEffect: Float
+  mutation: String
 }
 
 type GeneOntology {
-  evidence: String!
-  aspect: String!
-  source: String!
-  geneProduct: String!
-  term: GeneOntologyTerm!
+  id: String!
+  label: String!
 }
 
-type GeneOntologyTerm {
-  label: String!
-  id: String!
+type GeneOntologyAnnotation {
+  aspect: String!
+  evidence: String!
+  geneProduct: String!
+  source: String!
+  term: GeneOntology
+}
+
+type GeneticVariation {
+  id: String
+  name: String
+  functionalConsequence: SequenceOntologyTerm
 }
 
 type GenomicLocation {
-  strand: Strand!
-  end: Long!
   chromosome: String!
-  start: Long!
+  start: Int!
+  end: Int!
+  strand: Strand!
 }
 
-type HPO {
-  id: String!
-  description: String
-  namespace: [String!]
-  name: String!
-}
-
-type HallmarkAttribute {
-  description: String!
-  pmid: Long
-  name: String!
-}
-
-type Hallmarks {
-  attributes: [HallmarkAttribute!]!
-  cancerHallmarks: [CancerHallmark!]!
+type Hallmark {
+  cancerHallmarks: [CancerHallmarks!]!
+  attributes: [Attributes!]!
 }
 
 type Homologue {
-  targetPercentageIdentity: Float!
-  targetGeneSymbol: String!
-  targetGeneId: String!
-  speciesName: String!
+  homologyType: String!
   queryPercentageIdentity: Float!
   speciesId: String!
+  speciesName: String!
+  targetGeneId: String!
+  targetGeneSymbol: String!
+  targetPercentageIdentity: Float!
   isHighConfidence: String
-  homologyType: String!
+}
+
+type Hpo {
+  id: String!
+  name: String!
+  description: String
+  namespace: [String!]! @deprecated(reason: "empty")
 }
 
 type IdAndSource {
@@ -687,99 +1980,109 @@ type IdAndSource {
   source: String!
 }
 
+input IntFilter {
+  eq: Int
+  ne: Int
+  gt: Int
+  lt: Int
+  gte: Int
+  lte: Int
+  in: [Int!]
+  isNull: Boolean
+}
+
 type Interaction {
-  intBBiologicalRole: String!
-  count: Long!
-  intB: String!
   intA: String!
+  intB: String!
   intABiologicalRole: String!
-  speciesA: InteractionSpecies
+  intBBiologicalRole: String!
   score: Float
-  sourceDatabase: String!
+  count: Int!
+  sourceDatabase: InteractionSourceDatabase!
+  speciesA: InteractionSpeciesA!
+  speciesB: InteractionSpeciesB!
   evidences: [InteractionEvidence!]!
-  speciesB: InteractionSpecies
   targetA: Target
   targetB: Target
 }
 
 type InteractionEvidence {
-  interactionTypeShortName: String
-  pubmedId: String
-  interactionDetectionMethodShortName: String!
-  participantDetectionMethodB: [InteractionEvidencePDM!]
-  expansionMethodShortName: String
-  participantDetectionMethodA: [InteractionEvidencePDM!]
   evidenceScore: Float
   expansionMethodMiIdentifier: String
+  expansionMethodShortName: String
   hostOrganismScientificName: String
-  interactionIdentifier: String
+  hostOrganismTaxId: Int
   interactionDetectionMethodMiIdentifier: String!
-  hostOrganismTaxId: Long
+  interactionDetectionMethodShortName: String!
+  interactionIdentifier: String
   interactionTypeMiIdentifier: String
+  interactionTypeShortName: String
+  participantDetectionMethodA: [ParticipantDetectionMethod!]!
+  participantDetectionMethodB: [ParticipantDetectionMethod!]!
+  pubmedId: String
 }
 
-type InteractionEvidencePDM {
-  shortName: String
-  miIdentifier: String
+type InteractionPage {
+  count: Int!
+  rows: [Interaction!]!
 }
 
-type InteractionResources {
-  sourceDatabase: String!
+type InteractionResource {
   databaseVersion: String!
+  sourceDatabase: String!
 }
 
-enum InteractionSourceEnum {
+enum InteractionSourceDatabase {
   intact
   reactome
   signor
   string
 }
 
-type InteractionSpecies {
-  taxonId: Long
-  scientificName: String
+type InteractionSpeciesA {
   mnemonic: String!
+  scientificName: String!
+  taxonId: Int!
 }
 
-type Interactions {
+type InteractionSpeciesB {
+  mnemonic: String!
+  scientificName: String
+  taxonId: Int
+}
+
+type KeywordRelevance {
   id: String!
-  count: Long!
-  rows: [Interaction!]!
+  relevance: Float!
 }
 
-type KeyValuePair {
-  key: String!
-  value: String!
+type L2GPredictionPage {
+  count: Int!
+  rows: [L2Gprediction!]!
 }
 
-type L2GFeature {
-  shapValue: Float!
-  value: Float!
+type L2Gfeature {
   name: String!
+  value: Float!
+  shapValue: Float!
 }
 
-type L2GPrediction {
-  shapBaseValue: Float!
-  features: [L2GFeature!]
-  studyLocusId: String!
+type L2Gprediction {
+  credibleSetId: String!
   score: Float!
+  features: [L2Gfeature!]!
+  shapBaseValue: Float!
   target: Target
 }
 
-type L2GPredictions {
-  id: String!
-  count: Long!
-  rows: [L2GPrediction!]!
-}
-
-type LabelAndSource {
+type LabelSource {
   label: String!
   source: String!
 }
 
 type LabelledElement {
-  label: String!
   id: String!
+  label: String!
 }
 
 type LabelledUri {
@@ -792,35 +2095,40 @@ type LdPopulationStructure {
   relativeSampleSize: Float
 }
 
-type LdSet {
-  tagVariantId: String!
-  r2Overall: Float!
-}
-
 type LocationAndSource {
   location: String!
-  targetModifier: String
-  termSL: String
   source: String!
+  termSL: String
   labelSL: String
-}
-
-type Loci {
-  count: Long!
-  rows: [Locus!]
+  targetModifier: String
 }
 
 type Locus {
   posteriorProbability: Float!
-  is95CredibleSet: Boolean!
-  standardError: Float
-  pValueExponent: Int
-  logBF: Float
-  beta: Float
-  is99CredibleSet: Boolean!
+  logBayesFactor: Float
   pValueMantissa: Float
+  pValueExponent: Int
+  effectAlleleFrequency: Float
+  sampleSize: Int
+  reportedBeta: Float
+  reportedStandardError: Float
   r2Overall: Float
+  conditionalBeta: Float
+  conditionalStandardError: Float
+  rescaledAbsBeta: Float
+  rescaledStandardError: Float
+  rescaledDirection: Int
+  qualityControls: [String!]!
   variant: Variant
+}
+
+input LocusFilter {
+  variantIds: [String!]
+}
+
+type LocusPage {
+  count: Int!
+  rows: [Locus!]!
 }
 
 type MappingResult {
@@ -829,178 +2137,267 @@ type MappingResult {
 }
 
 type MappingResults {
-  aggregations: SearchResultAggs
-  total: Long!
   mappings: [MappingResult!]!
+  aggregations: SearchResultAggs
+  total: Int!
 }
 
 type MechanismOfActionRow {
   mechanismOfAction: String!
-  references: [Reference!]
   actionType: String
   targetName: String
+  curation: String!
+  references: [Reference!]!
   targets: [Target!]!
 }
 
 type MechanismsOfAction {
-  uniqueActionTypes: [String!]!
   rows: [MechanismOfActionRow!]!
+  uniqueActionTypes: [String!]!
   uniqueTargetTypes: [String!]!
 }
 
 type Meta {
-  apiVersion: APIVersion!
-  product: String!
-  enableDataReleasePrefix: Boolean!
-  dataPrefix: String!
   name: String!
-  dataVersion: DataVersion!
+  product: Flavor!
+  apiVersion: Version!
+  dataVersion: Version!
+  dataNamespace: String!
   downloads: String
 }
 
 type ModelPhenotypeClasses {
-  label: String!
   id: String!
+  label: String!
 }
 
 type MousePhenotype {
-  targetInModelMgiId: String!
-  targetInModel: String!
   biologicalModels: [BiologicalModels!]!
-  modelPhenotypeId: String!
-  targetInModelEnsemblId: String
   modelPhenotypeClasses: [ModelPhenotypeClasses!]!
+  modelPhenotypeId: String!
   modelPhenotypeLabel: String!
+  targetInModel: String!
+  targetInModelEnsemblId: String
+  targetInModelMgiId: String!
 }
+
+type MousePhenotypePage {
+  count: Int!
+  rows: [MousePhenotype!]!
+}
+
+scalar NaiveDate
 
 type NameDescription {
-  description: String!
   name: String!
+  description: String!
 }
 
-type OtarProject {
-  reference: String!
-  projectName: String
-  otarCode: String!
-  status: String
-  integratesInPPP: Boolean
+type OptBoolBucket {
+  value: Boolean
+  count: Int!
 }
 
-input Pagination {
-  index: Int!
-  size: Int!
+enum Origin {
+  CLINICAL_TRIAL
+  DRUG_LABEL
+  REGULATORY_AGENCY
+  CURATED_RESOURCE
+}
+
+input Page {
+  index: Int! = 0
+  size: Int! = 10
+}
+
+type ParticipantDetectionMethod {
+  miIdentifier: String
+  shortName: String
 }
 
 type Pathway {
   id: String
-  name: String!
+  name: String
 }
 
 type Pharmacogenomics {
-  evidenceLevel: String
-  variantId: String
-  haplotypeId: String
-  datatypeId: String
-  pgxCategory: String
-  phenotypeText: String
-  targetFromSourceId: String
-  datasourceId: String
-  literature: [String!]
-  studyId: String
-  haplotypeFromSourceId: String
-  genotypeAnnotationText: String
-  isDirectTarget: Boolean!
-  variantRsId: String
-  phenotypeFromSourceId: String
-  genotype: String
-  variantFunctionalConsequenceId: String
-  genotypeId: String
-  variantAnnotation: [VariantAnnotation!]
-  variantFunctionalConsequence: SequenceOntologyTerm
-  target: Target
+  datasourceId: String!
+  datatypeId: String!
   drugs: [DrugWithIdentifiers!]!
+  evidenceLevel: String!
+  genotype: String
+  genotypeAnnotationText: String
+  genotypeId: String
+  haplotypeFromSourceId: String
+  haplotypeId: String
+  literature: [String!]!
+  pgxCategory: String!
+  phenotypeFromSourceId: String
+  phenotypeText: String
+  variantAnnotation: [VariantAnnotation!]!
+  studyId: String
+  targetFromSourceId: String
+  variantFunctionalConsequenceId: String
+  variantRsId: String
+  variantId: String
+  isDirectTarget: Boolean!
+  target: Target
+  variantFunctionalConsequence: SequenceOntologyTerm
 }
 
-type ProteinCodingCoordinate {
-  therapeuticAreas: [String!]!
-  datasources: [Datasource!]!
-  alternateAminoAcid: String!
-  aminoAcidPosition: Int!
-  referenceAminoAcid: String!
-  variantEffect: Float
+type PharmacogenomicsPage {
+  count: Int!
+  rows: [Pharmacogenomics!]!
+}
+
+input PharmacogenomicsSearch {
+  text: String!
+  fields: [PharmacogenomicsSearchField!]! = [GENOTYPE_ID, TARGET_APPROVED_SYMBOL, DRUG_IDS, DRUG_FROM_SOURCES, GENOTYPE_ANNOTATION_TEXT, PHENOTYPE_TEXT, PGX_CATEGORY, EVIDENCE_LEVEL]
+}
+
+enum PharmacogenomicsSearchField {
+  GENOTYPE_ID
+  TARGET_APPROVED_SYMBOL
+  DRUG_IDS
+  DRUG_FROM_SOURCES
+  GENOTYPE_ANNOTATION_TEXT
+  PHENOTYPE_TEXT
+  PGX_CATEGORY
+  EVIDENCE_LEVEL
+}
+
+input PharmacogenomicsSort {
+  key: PharmacogenomicsSortField!
+  direction: SortDirection! = ASCENDING
+}
+
+enum PharmacogenomicsSortField {
+  EVIDENCE_LEVEL
+}
+
+type PhenotypeEvidence {
+  aspect: String
+  bioCuration: String
+  diseaseFromSourceId: String!
+  diseaseFromSource: String!
+  diseaseName: String!
+  evidenceType: String
+  frequency: String
+  qualifierNot: Boolean!
+  references: [String!]!
+  sex: String
+  resource: String!
+  modifiers: [Hpo!]!
+  onset: [Hpo!]!
+  frequencyHPO: Hpo
+}
+
+type ProteinCodingCoordinateDatasource {
+  datasourceCount: Int!
+  datasourceId: String!
+  datasourceNiceName: String!
+}
+
+type ProteinCodingCoordinates {
   uniprotAccessions: [String!]!
+  aminoAcidPosition: Int!
+  alternateAminoAcid: String!
+  referenceAminoAcid: String!
+  variantFunctionalConsequenceIds: [String!]!
+  variantEffect: Float
+  datasources: [ProteinCodingCoordinateDatasource!]!
+  therapeuticAreas: [String!]!
   diseases: [Disease!]!
   target: Target
   variant: Variant
   variantConsequences: [SequenceOntologyTerm!]!
 }
 
-type ProteinCodingCoordinates {
-  id: String!
-  count: Long!
-  rows: [ProteinCodingCoordinate!]!
+type ProteinCodingCoordinatesPage {
+  count: Int!
+  rows: [ProteinCodingCoordinates!]!
+}
+
+enum Provider {
+  ChEMBL
+  TTD
+  AACT
+  EMA
+  PMDA
+  FDA
 }
 
 type Publication {
-  pmcid: String
   pmid: String!
+  pmcid: String
+  relevances: [KeywordRelevance!]!
   publicationDate: String!
 }
 
-type Publications {
-  cursor: String
-  count: Long!
+type PublicationPage {
+  count: Int!
   rows: [Publication!]!
-  filteredCount: Long!
-  earliestPubYear: Int!
+  stats: PublicationStats!
+}
+
+type PublicationStats {
+  earliestPubDate: Int!
 }
 
 type Query {
   meta: Meta!
-  target(ensemblId: String!): Target
-  targets(ensemblIds: [String!]!): [Target!]!
-  disease(efoId: String!): Disease
-  diseases(efoIds: [String!]!): [Disease!]!
-  drug(chemblId: String!): Drug
-  drugs(chemblIds: [String!]!): [Drug!]!
-  search(queryString: String!, entityNames: [String!], page: Pagination): SearchResults!
-  facets(queryString: String, entityNames: [String!], category: String, page: Pagination): SearchFacetsResults!
-  mapIds(queryTerms: [String!]!, entityNames: [String!]): MappingResults!
-  associationDatasources: [EvidenceSource!]!
-  interactionResources: [InteractionResources!]!
-  geneOntologyTerms(goIds: [String!]!): [GeneOntologyTerm]!
-  variant(variantId: String!): Variant
-  study(studyId: String): Study
-  studies(page: Pagination, studyId: String, diseaseIds: [String!], enableIndirect: Boolean): Studies!
-  credibleSet(studyLocusId: String!): CredibleSet
-  credibleSets(page: Pagination, studyLocusIds: [String!], studyIds: [String!], variantIds: [String!], studyTypes: [StudyTypeEnum!], regions: [String!]): CredibleSets!
+  search(queryString: String!, entityNames: [EntityType!], page: Page! = {index: 0, size: 10}): SearchResults!
+  facets(queryString: String!, entityNames: [FacetEntity!], category: String, page: Page! = {index: 0, size: 10}): SearchFacetsResults!
+  mapIds(queryTerms: [String!]!, entityNames: [EntityType!]): MappingResults!
   clinicalReport(clinicalReportId: String!): ClinicalReport
   clinicalReports(clinicalReportsIds: [String!]!): [ClinicalReport!]!
+  credibleSets(credibleSetIds: [String!]!, page: Page! = {index: 0, size: 10}): CredibleSetPage!
+  credibleSet(credibleSetId: String!): CredibleSet
+  diseases(efoIds: [String!]!, search: DiseasesSearch, sort: [DiseaseSort!]! = [{key: ID, direction: ASCENDING}], page: Page! = {index: 0, size: 10}): DiseasePage!
+  disease(efoId: String!): Disease
+  associationDatasources: [EvidenceSource!]!
+  interactionResources: [InteractionResource!]!
+  region(chromosome: Chromosome!, start: Int!, end: Int!): Region!
+  studies(studyIds: [String!], diseaseIds: [String!], enableIndirect: Boolean! = false, search: StudiesSearch, filter: StudyFilter, sort: [StudySort!]! = [{key: N_SAMPLES, direction: DESCENDING}], page: Page! = {index: 0, size: 10}): StudyPage!
+  study(studyId: String!): Study
+  drugs(chemblIds: [String!]!, page: Page! = {index: 0, size: 10}): DrugPage!
+  drug(chemblId: String!): Drug
+  variants(variantIds: [String!]!, page: Page! = {index: 0, size: 10}): VariantPage!
+  variant(variantId: String!): Variant
+  targets(ensemblIds: [String!]!, page: Page! = {index: 0, size: 10}): TargetPage!
+  target(ensemblId: String!): Target
 }
 
 type ReactomePathway {
   pathway: String!
-  topLevelTerm: String!
   pathwayId: String!
+  topLevelTerm: String!
 }
 
 type Reference {
-  ids: [String!]
-  urls: [String!]
+  ids: [String!]!
   source: String!
+  urls: [String!]!
+}
+
+type Region {
+  chromosome: Chromosome!
+  start: Int!
+  end: Int!
+  targets(page: Page! = {index: 0, size: 10}): TargetPage!
 }
 
 type ResourceScore {
-  value: Float!
   name: String!
+  value: Float!
 }
 
-type SafetyBiosample {
-  cellLabel: String
-  tissueId: String
-  cellId: String
+type SafetyBiosamples {
   tissueLabel: String
+  tissueId: String
+  cellLabel: String
   cellFormat: String
+  cellId: String
 }
 
 type SafetyEffects {
@@ -1009,20 +2406,20 @@ type SafetyEffects {
 }
 
 type SafetyLiability {
-  literature: String
-  studies: [SafetyStudy!]
-  eventId: String
+  biosamples: [SafetyBiosamples!]!
   datasource: String!
-  url: String
+  effects: [SafetyEffects!]!
   event: String
-  effects: [SafetyEffects!]
-  biosamples: [SafetyBiosample!]
+  eventId: String
+  literature: String
+  url: String
+  studies: [SafetyStudies!]!
 }
 
-type SafetyStudy {
+type SafetyStudies {
+  name: String
   description: String
   type: String
-  name: String
 }
 
 type Sample {
@@ -1030,79 +2427,91 @@ type Sample {
   sampleSize: Int!
 }
 
-type ScoredComponent {
+type Score {
   id: String!
+  score: Float!
+}
+
+type SearchFacetResult {
+  id: String!
+  label: String!
+  category: String!
+  datasourceId: String
+  entityIds: [String!]!
+  highlights: [String!]!
   score: Float!
 }
 
 type SearchFacetsCategory {
-  total: Long!
   name: String!
-}
-
-type SearchFacetsResult {
-  highlights: [String!]!
-  id: String!
-  label: String!
-  datasourceId: String
-  category: String!
-  entityIds: [String!]
-  score: Float!
+  total: Int!
 }
 
 type SearchFacetsResults {
-  hits: [SearchFacetsResult!]!
-  total: Long!
+  total: Int!
+  hits: [SearchFacetResult!]!
   categories: [SearchFacetsCategory!]!
 }
 
 type SearchResult {
-  multiplier: Float!
-  highlights: [String!]!
-  entity: String!
-  keywords: [String!]
-  category: [String!]!
-  score: Float!
   id: String!
-  prefixes: [String!]
-  description: String
-  ngrams: [String!]
   name: String!
-  object: EntityUnionType
+  entity: EntityType!
+  category: [String!]!
+  description: String
+  keywords: [String!]!
+  prefixes: [String!]!
+  ngrams: [String!]!
+  highlights: [String!]!
+  multiplier: Float!
+  score: Float!
+  object: EntityObject
 }
 
 type SearchResultAggCategory {
-  total: Long!
   name: String!
+  total: Int!
 }
 
 type SearchResultAggEntity {
-  categories: [SearchResultAggCategory!]!
-  total: Long!
   name: String!
+  total: Int!
+  categories: [SearchResultAggCategory!]!
 }
 
 type SearchResultAggs {
+  total: Int!
   entities: [SearchResultAggEntity!]!
-  total: Long!
 }
 
 type SearchResults {
-  aggregations: SearchResultAggs
+  total: Int!
   hits: [SearchResult!]!
-  total: Long!
+  aggregations: SearchResultAggs
 }
 
 type SequenceOntologyTerm {
-  label: String!
   id: String!
+  label: String!
+}
+
+type SimilarEntityPage {
+  count: Int!
+  rows: [Similarity!]!
 }
 
 type Similarity {
-  category: String!
+  category: Category!
   id: String!
   score: Float!
-  object: EntityUnionType
+  object: SimilarityUnion
+}
+
+union SimilarityUnion = Target | Drug | Disease
+
+enum SortDirection {
+  ASCENDING
+  DESCENDING
 }
 
 enum Strand {
@@ -1111,153 +2520,372 @@ enum Strand {
   UNKNOWN
 }
 
-type Studies {
-  count: Long!
-  rows: [Study!]!
+input StringFilter {
+  eq: String
+  ne: String
+  contains: String
+  notContains: String
+  in: [String!]
+  isNull: Boolean
+}
+
+input StudiesSearch {
+  text: String!
+  fields: [StudySearchField!]! = [STUDY_ID, TRAIT_FROM_SOURCE, PROJECT_ID]
 }
 
 type Study {
-  publicationJournal: String
-  nCases: Int
-  cohorts: [String!]
-  sumstatQCValues: [SumStatQC!]
-  publicationTitle: String
-  analysisFlags: [String!]
-  projectId: String!
-  traitFromSourceMappedIds: [String!]
-  hasSumstats: Boolean
-  replicationSamples: [Sample!]
-  publicationDate: String
-  publicationFirstAuthor: String
-  pubmedId: String
-  nControls: Int
-  qualityControls: [String!]
-  nSamples: Int
-  traitFromSource: String!
-  ldPopulationStructure: [LdPopulationStructure!]
-  initialSampleSize: String
-  discoverySamples: [Sample!]
-  summarystatsLocation: String
-  condition: String
   id: String!
-  studyType: StudyTypeEnum
+  projectId: String!
+  studyType: StudyType!
+  traitFromSource: String!
+  traitFromSourceMappedIds: [String!]!
+  condition: String
+  initialSampleSize: String
+  nSamples: Int
+  nCases: Int
+  nControls: Int
+  cohorts: [String!]!
+  discoverySamples: [Sample!]!
+  replicationSamples: [Sample!]!
+  ldPopulationStructure: [LdPopulationStructure!]!
+  hasSumstats: Boolean
+  summarystatsLocation: String
+  analysisFlags: [String!]!
+  qualityControls: [String!]!
+  SumstatQCValues: [SumStatQC!]!
+  pubmedId: String
+  publicationFirstAuthor: String
+  publicationTitle: String
+  publicationJournal: String
+  publicationDate: String
+  diseases: [Disease!]!
+  publicationAuthorDate: String
+  credibleSets(page: Page! = {index: 0, size: 10}): CredibleSetPage!
+  credibleSetsView(sort: [StudyCredibleSetsSort!]! = [{key: P_VALUE, direction: ASCENDING}], search: StudyCredibleSetsSearch, page: Page! = {index: 0, size: 10}): StudyCredibleSetPage!
   target: Target
   biosample: Biosample
-  diseases: [Disease!]
-  backgroundTraits: [Disease!]
-  credibleSets(page: Pagination): CredibleSets!
+  backgroundTraits: [Disease!]!
 }
 
-enum StudyTypeEnum {
-  eqtl
-  gwas
-  pqtl
-  sceqtl
-  scpqtl
-  scsqtl
-  sctuqtl
-  sqtl
+type StudyCredibleSet {
+  studyId: String!
+  credibleSetId: String!
+  leadVariantId: String!
+  leadChromosome: Chromosome!
+  leadPosition: Int!
+  leadReferenceAllele: String!
+  leadAlternateAllele: String!
+  pValueMantissa: Float
+  pValueExponent: Int
+  beta: Float
+  fineMappingMethod: FineMappingMethod!
+  confidence: Int!
+  locusSize: Int!
+  topL2GGeneId: String
+  topL2GApprovedSymbol: String
+  topL2GScore: Float
+}
+
+type StudyCredibleSetPage {
+  count: Int!
+  rows: [StudyCredibleSet!]!
+}
+
+input StudyCredibleSetsSearch {
+  text: String!
+  fields: [StudyCredibleSetsSearchField!]! = [LEAD_VARIANT_ID, FINE_MAPPING_METHOD, TOP_L2G_APPROVED_SYMBOL]
+}
+
+enum StudyCredibleSetsSearchField {
+  LEAD_VARIANT_ID
+  FINE_MAPPING_METHOD
+  TOP_L2G_APPROVED_SYMBOL
+}
+
+input StudyCredibleSetsSort {
+  key: StudyCredibleSetsSortField!
+  direction: SortDirection! = ASCENDING
+}
+
+enum StudyCredibleSetsSortField {
+  LEAD_VARIANT
+  P_VALUE
+  BETA
+  CONFIDENCE
+  TOP_L2G_APPROVED_SYMBOL
+  TOP_L2G_SCORE
+  LOCUS_SIZE
+}
+
+input StudyFilter {
+  studyType: [StudyType!]
+  projectId: StringFilter
+  nSamples: IntFilter
+}
+
+type StudyPage {
+  count: Int!
+  rows: [Study!]!
+  stats: StudyStats!
+}
+
+enum StudySearchField {
+  STUDY_ID
+  TRAIT_FROM_SOURCE
+  PROJECT_ID
+}
+
+input StudySort {
+  key: StudySortField!
+  direction: SortDirection! = ASCENDING
+}
+
+enum StudySortField {
+  STUDY_TYPE
+  TRAIT_FROM_SOURCE
+  N_SAMPLES
+  N_CASES
+  N_CONTROLS
+  PUBLICATION_AUTHOR_DATE
+}
+
+type StudyStats {
+  studyType: [StudyTypeBucket!]!
+  hasSumstats: [OptBoolBucket!]!
+  nSamples: Sumstats!
+  samplesByCase: Sumstats!
+}
+
+enum StudyType {
   tuqtl
+  pqtl
+  eqtl
+  sqtl
+  sctuqtl
+  scpqtl
+  sceqtl
+  scsqtl
+  gwas
+}
+
+type StudyTypeBucket {
+  value: StudyType!
+  count: Int!
 }
 
 type SumStatQC {
-  QCCheckValue: Float!
   QCCheckName: String!
+  QCCheckValue: Float!
+}
+
+type Sumstats {
+  count: Int!
+  mean: Float!
+  std: Float!
+  min: Float!
+  _25: Float!
+  _50: Float!
+  _75: Float!
+  max: Float!
 }
 
 type Target {
-  pathways: [ReactomePathway!]!
-  approvedSymbol: String!
-  chemicalProbes: [ChemicalProbe!]!
-  tractability: [Tractability!]!
-  nameSynonyms: [LabelAndSource!]!
-  dbXrefs: [IdAndSource!]!
-  approvedName: String!
-  obsoleteSymbols: [LabelAndSource!]!
-  functionDescriptions: [String!]!
-  genomicLocation: GenomicLocation!
-  subcellularLocations: [LocationAndSource!]!
-  geneticConstraint: [Constraint!]!
-  homologues: [Homologue!]!
-  transcriptIds: [String!]!
-  canonicalTranscript: CanonicalTranscript
-  targetClass: [TargetClass!]!
-  obsoleteNames: [LabelAndSource!]!
   id: String!
-  biotype: String!
-  symbolSynonyms: [LabelAndSource!]!
-  proteinIds: [IdAndSource!]!
-  geneOntology: [GeneOntology!]!
-  safetyLiabilities: [SafetyLiability!]!
-  transcripts: [Transcript!]!
   alternativeGenes: [String!]!
-  hallmarks: Hallmarks
-  synonyms: [LabelAndSource!]!
-  credibleSets(page: Pagination): CredibleSets!
-  similarEntities(additionalIds: [String!], entityNames: [String!], threshold: Float, size: Int): [Similarity!]!
-  literatureOcurrences(additionalIds: [String!], startYear: Int, startMonth: Int, endYear: Int, endMonth: Int, cursor: String): Publications!
-  evidences(efoIds: [String!]!, datasourceIds: [String!], size: Int, cursor: String): Evidences!
-  interactions(scoreThreshold: Float, sourceDatabase: InteractionSourceEnum, page: Pagination): Interactions
-  mousePhenotypes: [MousePhenotype!]!
-  baselineExpression(page: Pagination): BaselineExpression!
-  associatedDiseases(Bs: [String!], enableIndirect: Boolean, datasources: [DatasourceSettingsInput!], includeMeasurements: Boolean, facetFilters: [String!], BFilter: String, orderByScore: String, page: Pagination): AssociatedDiseases!
-  prioritisation: TargetPrioritisation
+  approvedSymbol: String!
+  approvedName: String!
+  biotype: String!
+  canonicalTranscript: CanonicalTranscript!
+  chemicalProbes: [ChemicalProbe!]!
+  dbXrefs: [IdAndSource!]!
+  functionDescriptions: [String!]!
+  geneticConstraint: [Constraint!]!
+  genomicLocation: GenomicLocation!
+  geneOntology: [GeneOntologyAnnotation!]!
+  hallmarks: Hallmark!
+  homologues: [Homologue!]!
+  pathways: [ReactomePathway!]!
+  proteinIds: [IdAndSource!]!
+  safetyLiabilities: [SafetyLiability!]!
+  subcellularLocations: [LocationAndSource!]!
+  synonyms: [LabelSource!]!
+  symbolSynonyms: [LabelSource!]!
+  nameSynonyms: [LabelSource!]!
+  obsoleteSymbols: [LabelSource!]!
+  obsoleteNames: [LabelSource!]!
+  targetClass: [TargetClass!]!
+  tractability: [Tractability!]!
+  transcriptIds: [String!]!
+  transcripts(canonical: Boolean, page: Page! = {index: 0, size: 10}): Transcripts!
+  associatedDiseases(Bs: [String!]! = [], BFilter: String, facetFilters: [String!]! = [], includeMeasurements: Boolean! = false, indirectWeight: Float! = 0, datasourcePolicyOverrides: [DatasourcePolicyOverride!]! = [], sort: AssociationSort! = {key: "score", direction: DESCENDING}, page: Page! = {index: 0, size: 10}): DiseaseAssociationPage!
+  mousePhenotypes(page: Page! = {index: 0, size: 10}): MousePhenotypePage!
+  evidences(efoIds: [String!]!, datasourceIds: [Datasource!]! = [], page: Page! = {index: 0, size: 10}): EvidencePage!
+  evidenceViews(efoIds: [String!]!, enableIndirect: Boolean! = true): EvidenceViews!
+  drugAndClinicalCandidates(sort: [ClinicalTargetSort!]! = [{key: MAX_CLINICAL_STAGE, direction: DESCENDING}, {key: CLINICAL_REPORT_COUNT, direction: DESCENDING}], search: ClinicalTargetSearch, page: Page! = {index: 0, size: 10}): ClinicalTargetPage!
+  baselineExpression(page: Page! = {index: 0, size: 10}): BaselineExpressionPage!
+  prioritisation: TargetPrioritisations!
+  depMapEssentiality(page: Page! = {index: 0, size: 10}): DepMapEssentialityPage!
   isEssential: Boolean
-  depMapEssentiality: [DepMapEssentiality!]
-  pharmacogenomics: [Pharmacogenomics!]!
-  proteinCodingCoordinates(page: Pagination): ProteinCodingCoordinates!
-  drugAndClinicalCandidates: clinicalTargets!
-  associationTimeSeries(efoId: String!, isDirect: Boolean!, aggregationTypes: [AggregationTypeEnum!], startYear: Int, endYear: Int, page: Pagination): AssociationTimeSeriesResults!
+  interactions(scoreThreshold: Float, sourceDatabase: InteractionSourceDatabase, page: Page! = {index: 0, size: 10}): InteractionPage!
+  associationTimeSeries(efoId: String!, isDirect: Boolean!, aggregationTypes: [AggregationType!], startYear: Int, endYear: Int, page: Page! = {index: 0, size: 10}): AssociationTimeseriesPage!
+  literatureOcurrences(additionalIds: [String!], startYear: Int, startMonth: Int, endYear: Int, endMonth: Int, page: Page! = {index: 0, size: 10}): PublicationPage!
+  pharmacogenomics(sort: [PharmacogenomicsSort!]! = [{key: EVIDENCE_LEVEL, direction: ASCENDING}], search: PharmacogenomicsSearch, page: Page! = {index: 0, size: 10}): PharmacogenomicsPage!
+  similarEntities(additionalIds: [String!], entityNames: [String!], threshold: Float, page: Page! = {index: 0, size: 10}): SimilarEntityPage!
+  credibleSets(page: Page! = {index: 0, size: 10}): CredibleSetPage!
+  credibleSetsView(studyTypes: [StudyType!]! = [], sort: [TargetCredibleSetsSort!]! = [{key: P_VALUE, direction: ASCENDING}], search: TargetCredibleSetsSearch, page: Page! = {index: 0, size: 10}): TargetCredibleSetPage!
+}
+
+type TargetAssociation {
+  score: Float!
+  datasourceScores: [Score!]!
+  datatypeScores: [Score!]!
+  target: Target
+}
+
+type TargetAssociationPage {
+  count: Int!
+  rows: [TargetAssociation!]!
 }
 
 type TargetClass {
+  id: Int!
   label: String!
-  id: Long!
   level: String!
 }
 
+type TargetCredibleSet {
+  targetId: String!
+  credibleSetId: String!
+  pValueMantissa: Float
+  pValueExponent: Int
+  beta: Float
+  fineMappingMethod: FineMappingMethod!
+  confidence: Int!
+  isTransQtl: Boolean!
+  leadVariantId: String!
+  leadChromosome: Chromosome!
+  leadPosition: Int!
+  leadReferenceAllele: String!
+  leadAlternateAllele: String!
+  studyId: String!
+  studyType: StudyType!
+  condition: String
+  biosampleId: String
+  biosampleName: String!
+  locusSize: Int!
+}
+
+type TargetCredibleSetPage {
+  count: Int!
+  rows: [TargetCredibleSet!]!
+}
+
+input TargetCredibleSetsSearch {
+  text: String!
+  fields: [TargetCredibleSetsSearchField!]! = [LEAD_VARIANT_ID, STUDY_ID, STUDY_TYPE, BIOSAMPLE_NAME, CONDITION, FINE_MAPPING_METHOD]
+}
+
+enum TargetCredibleSetsSearchField {
+  LEAD_VARIANT_ID
+  STUDY_ID
+  STUDY_TYPE
+  BIOSAMPLE_NAME
+  CONDITION
+  FINE_MAPPING_METHOD
+}
+
+input TargetCredibleSetsSort {
+  key: TargetCredibleSetsSortField!
+  direction: SortDirection! = ASCENDING
+}
+
+enum TargetCredibleSetsSortField {
+  LEAD_VARIANT
+  STUDY
+  STUDY_TYPE
+  BIOSAMPLE_NAME
+  CONDITION
+  P_VALUE
+  BETA
+  CONFIDENCE
+  FINE_MAPPING_METHOD
+  LOCUS_SIZE
+}
+
+type TargetPage {
+  count: Int!
+  rows: [Target!]!
+}
+
 type TargetPrioritisation {
-  items: [KeyValuePair!]!
+  key: String!
+  value: String!
+}
+
+type TargetPrioritisations {
+  items: [TargetPrioritisation!]!
 }
 
 type Tractability {
   label: String!
-  value: Boolean!
   modality: String!
+  value: Boolean!
 }
 
 type Transcript {
-  translationId: String
-  uniprotIsoformId: String
-  biotype: String!
   transcriptId: String!
-  isUniprotReviewed: Boolean
-  isEnsemblCanonical: Boolean
-  alphafoldId: String
-  uniprotId: String
+  biotype: String!
+  proteinId: String
+  uniprotSwissprotIds: [String!]!
+  uniprotTremblIds: [String!]!
+  uniprotIsoformIds: [String!]!
+  alphafoldIds: [String!]!
+  isEnsemblCanonical: Boolean!
+  start: Int!
+  end: Int!
+  transcriptionStartSite: Int!
+  flags: [Flag!]!
+  exons: [Exon!]!
+  chromosome: String!
+  strand: Strand!
 }
 
 type TranscriptConsequence {
-  impact: String
-  siftPrediction: Float
-  polyphenPrediction: Float
-  transcriptId: String
-  distanceFromFootprint: Int!
-  codons: String
-  lofteePrediction: String
-  distanceFromTss: Int!
-  transcriptIndex: Long!
-  isEnsemblCanonical: Boolean!
-  consequenceScore: Float!
-  uniprotAccessions: [String!]
   aminoAcidChange: String
+  uniprotAccessions: [String!]!
+  isEnsemblCanonical: Boolean!
+  codons: String
+  distanceFromFootprint: Int!
+  distanceFromTss: Int!
+  impact: String
+  transcriptId: String
+  lofteePrediction: String
+  transcriptIndex: Int!
+  consequenceScore: Float!
   target: Target
   variantConsequences: [SequenceOntologyTerm!]!
 }
 
+input TranscriptConsequenceSort {
+  key: TranscriptConsequenceSortField!
+  direction: SortDirection! = ASCENDING
+}
+
+enum TranscriptConsequenceSortField {
+  TARGET_APPROVED_SYMBOL
+  DISTANCE_FROM_FOOTPRINT
+  DISTANCE_FROM_TSS
+}
+
+type Transcripts {
+  count: Int!
+  rows: [Transcript!]!
+}
+
 type TrialLiterature {
   id: String!
-  type: String!
+  referenceType: String!
 }
 
 type TrialSponsor {
@@ -1265,84 +2893,188 @@ type TrialSponsor {
   name: String
 }
 
-type ValidationReadouts {
-  readoutMethodName: String
-  hsaValue: Float
-  screen: String
-  isValidated: Boolean
+enum TrialStudyType {
+  INTERVENTIONAL
+  OBSERVATIONAL
+  EXPANDED_ACCESS
+}
+
+type Url {
+  niceName: String!
+  url: String
 }
 
 type Variant {
-  transcriptConsequences: [TranscriptConsequence!]
-  hgvsId: String
-  alleleFrequencies: [AlleleFrequency!]
-  id: String!
-  chromosome: String!
-  dbXrefs: [DbXref!]
-  referenceAllele: String!
-  variantDescription: String!
-  variantEffect: [VariantEffect!]
+  variantId: String!
+  chromosome: Chromosome!
   position: Int!
+  referenceAllele: String!
   alternateAllele: String!
-  rsIds: [String!]
+  variantEffect: [VariantEffect!]!
+  rsIds: [String!]!
+  dbXrefs: [DbXref!]!
+  alleleFrequencies: [AlleleFrequency!]!
+  hgvsId: String
+  variantDescription: String!
+  credibleSets(filter: CredibleSetFilter, page: Page! = {index: 0, size: 10}): CredibleSetPage!
+  credibleSetsView(studyTypes: [StudyType!]!, sort: [VariantCredibleSetsSort!]! = [{key: TOP_L2G_SCORE, direction: DESCENDING}], search: VariantCredibleSetsSearch, page: Page! = {index: 0, size: 10}): VariantCredibleSetPage!
+  transcriptConsequences(sort: [TranscriptConsequenceSort!]! = []): [TranscriptConsequence!]!
+  transcriptConsequencesView(sort: [VariantTranscriptConsequencesSort!]! = [{key: TRANSCRIPT_INDEX, direction: ASCENDING}], search: VariantTranscriptConsequencesSearch, page: Page! = {index: 0, size: 10}): VariantTranscriptConsequencePage!
   mostSevereConsequence: SequenceOntologyTerm
-  credibleSets(page: Pagination, studyTypes: [StudyTypeEnum!]): CredibleSets!
-  pharmacogenomics: [Pharmacogenomics!]!
-  evidences(datasourceIds: [String!], size: Int, cursor: String): Evidences!
-  proteinCodingCoordinates(page: Pagination): ProteinCodingCoordinates!
-  enhancerToGenes(page: Pagination): EnhancerToGenes!
+  proteinCodingCoordinates(page: Page! = {index: 0, size: 10}): ProteinCodingCoordinatesPage!
+  enhancerToGene(sort: [EnhancerToGeneSort!]! = [{key: SCORE, direction: DESCENDING}], search: EnhancerToGeneSearch, page: Page! = {index: 0, size: 10}): EnhancerToGenePage!
+  pharmacogenomics(sort: [PharmacogenomicsSort!]! = [{key: EVIDENCE_LEVEL, direction: ASCENDING}], search: PharmacogenomicsSearch, page: Page! = {index: 0, size: 10}): PharmacogenomicsPage!
+  evidences(datasourceIds: [Datasource!]! = [], page: Page! = {index: 0, size: 10}): EvidencePage!
 }
 
 type VariantAnnotation {
-  literature: String
+  baseAlleleOrGenotype: String
+  comparisonAlleleOrGenotype: String
+  directionality: String
+  effect: String
+  effectDescription: String
   effectType: String
   entity: String
-  effectDescription: String
-  comparisonAlleleOrGenotype: String
-  effect: String
-  baseAlleleOrGenotype: String
-  directionality: String
+  literature: String
+}
+
+type VariantCredibleSet {
+  studyType: StudyType!
+  variantId: String!
+  credibleSetId: String!
+  posteriorProbability: Float!
+  locusSize: Int!
+  pValueMantissa: Float
+  pValueExponent: Int
+  beta: Float
+  fineMappingMethod: FineMappingMethod!
+  confidence: Int!
+  isTransQtl: Boolean!
+  leadVariantId: String!
+  leadChromosome: Chromosome!
+  leadPosition: Int!
+  leadReferenceAllele: String!
+  leadAlternateAllele: String!
+  studyId: String!
+  condition: String
+  studyTargetId: String
+  studyTargetApprovedSymbol: String
+  biosampleId: String
+  biosampleName: String
+  traitFromSource: String!
+  diseases: [VariantCredibleSetDisease!]!
+  diseaseTherapeuticAreas: [VariantCredibleSetDisease!]!
+  topL2GGeneId: String
+  topL2GApprovedSymbol: String
+  topL2GScore: Float
+}
+
+type VariantCredibleSetDisease {
+  id: String!
+  name: String!
+}
+
+type VariantCredibleSetPage {
+  count: Int!
+  rows: [VariantCredibleSet!]!
+}
+
+input VariantCredibleSetsSearch {
+  text: String!
+  fields: [VariantCredibleSetsSearchField!]! = [CREDIBLE_SET_ID, STUDY_ID, LEAD_VARIANT_ID, FINE_MAPPING_METHOD, TRAIT_FROM_SOURCE, CONDITION, STUDY_TARGET_ID, STUDY_TARGET_APPROVED_SYMBOL, BIOSAMPLE_ID, BIOSAMPLE_NAME, TOP_L2G_APPROVED_SYMBOL, DISEASE_IDS, DISEASE_NAMES]
+}
+
+enum VariantCredibleSetsSearchField {
+  CREDIBLE_SET_ID
+  STUDY_ID
+  LEAD_VARIANT_ID
+  FINE_MAPPING_METHOD
+  TRAIT_FROM_SOURCE
+  CONDITION
+  STUDY_TARGET_ID
+  STUDY_TARGET_APPROVED_SYMBOL
+  BIOSAMPLE_ID
+  BIOSAMPLE_NAME
+  TOP_L2G_APPROVED_SYMBOL
+  DISEASE_IDS
+  DISEASE_NAMES
+}
+
+input VariantCredibleSetsSort {
+  key: VariantCredibleSetsSortField!
+  direction: SortDirection! = ASCENDING
+}
+
+enum VariantCredibleSetsSortField {
+  TOP_L2G_SCORE
+  P_VALUE
+  LEAD_VARIANT
+  BETA
+  POSTERIOR_PROBABILITY
+  CREDIBLE_SET_SIZE
 }
 
 type VariantEffect {
   method: String
-  normalisedScore: Float
-  assessmentFlag: String
-  score: Float
   assessment: String
+  score: Float
+  assessmentFlag: String
+  normalisedScore: Float
   target: Target
 }
 
-type assays {
-  shortName: String
-  description: String
-  isHit: Boolean
+type VariantPage {
+  count: Int!
+  rows: [Variant!]!
 }
 
-type biomarkers {
-  geneExpression: [BiomarkerGeneExpression!]
-  geneticVariation: [geneticVariation!]
+type VariantTranscriptConsequence {
+  variantId: String!
+  aminoAcidChange: String
+  uniprotAccessions: [String!]!
+  isEnsemblCanonical: Boolean!
+  codons: String
+  distanceFromFootprint: Int!
+  distanceFromTss: Int!
+  impact: String
+  transcriptId: String
+  lofteePrediction: String
+  transcriptIndex: Int!
+  consequenceScore: Float!
+  target: Target
+  variantConsequences: [SequenceOntologyTerm!]!
 }
 
-type clinicalIndicationsFromDiseaseImp {
-  count: Long!
-  rows: [ClinicalIndicationFromDisease!]!
+type VariantTranscriptConsequencePage {
+  count: Int!
+  rows: [VariantTranscriptConsequence!]!
 }
 
-type clinicalIndicationsFromDrugImp {
-  count: Long!
-  rows: [ClinicalIndicationFromDrug!]!
+input VariantTranscriptConsequencesSearch {
+  text: String!
+  fields: [VariantTranscriptConsequencesSearchField!]! = [TARGET_APPROVED_SYMBOL, VARIANT_CONSEQUENCE_LABELS, IMPACT]
 }
 
-type clinicalTargets {
-  count: Long!
-  rows: [ClinicalTargetFromTarget!]!
+enum VariantTranscriptConsequencesSearchField {
+  TARGET_APPROVED_SYMBOL
+  VARIANT_CONSEQUENCE_LABELS
+  IMPACT
 }
 
-type geneticVariation {
-  id: String
-  name: String
-  functionalConsequenceId: SequenceOntologyTerm
+input VariantTranscriptConsequencesSort {
+  key: VariantTranscriptConsequencesSortField!
+  direction: SortDirection! = ASCENDING
 }
 
-scalar Long
+enum VariantTranscriptConsequencesSortField {
+  TARGET_APPROVED_SYMBOL
+  DISTANCE_FROM_FOOTPRINT
+  DISTANCE_FROM_TSS
+  TRANSCRIPT_INDEX
+}
+
+type Version {
+  year: String!
+  month: String!
+  revision: String!
+}
