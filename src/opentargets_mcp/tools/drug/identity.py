@@ -38,9 +38,11 @@ class DrugIdentityApi:
         - `fields` (`Optional[List[str]]`): Optional dot-paths to filter the response payload.
 
         **Returns**
-        - `Dict[str, Any]`: `{ "drug": {"id": str, "name": str, "drugType": str, "isApproved": bool, "mechanismsOfAction": {...}, "indications": {...}, "linkedTargets": {...}, ...} }`.
-          Indication rows carry `clinicalReportCount` instead of the report list;
-          use `graphql_query` for full clinical reports.
+        - `Dict[str, Any]`: `{ "drug": {"id": str, "name": str, "drugType": str, "isApproved": bool, "drugWarnings": {"count": int, "rows": [...]}, "mechanismsOfAction": {...}, "indications": {...}, "linkedTargets": {...}, ...} }`.
+          Each mechanism's `curation` is `manual` (ChEMBL) or `electronic` (inferred upstream from trials and literature).
+          `indications.count` is the upstream total; `rows` holds the first 500, most advanced stage first
+          (page through `get_drug_linked_diseases`). Indication rows carry `clinicalReportCount` instead of
+          the report list; use `graphql_query` for full clinical reports.
 
         **Errors**
         - Raises GraphQL/network exceptions via `OpenTargetsClient`.
@@ -62,9 +64,12 @@ class DrugIdentityApi:
                 drugType
                 description
                 maximumClinicalStage
-                drugWarnings {
-                    warningType
-                    toxicityClass
+                drugWarnings(page: {index: 0, size: 50}) {
+                    count
+                    rows {
+                        warningType
+                        toxicityClass
+                    }
                 }
                 mechanismsOfAction {
                     rows {
@@ -77,6 +82,7 @@ class DrugIdentityApi:
                            biotype
                        }
                        actionType
+                       curation
                        references {
                            source
                            ids
@@ -84,7 +90,7 @@ class DrugIdentityApi:
                        }
                     }
                 }
-                indications {
+                indications(page: {index: 0, size: 500}) {
                     rows {
                         disease {
                             id

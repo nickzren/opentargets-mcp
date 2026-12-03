@@ -23,6 +23,8 @@ class DrugAssociationsApi:
         client: OpenTargetsClient,
         chembl_id: str,
         fields: Optional[List[str]] = None,
+        page_index: int = 0,
+        page_size: int = 10,
     ) -> Dict[str, Any]:
         """List diseases connected to a drug across indications and mechanisms. `clinicalReportCount` counts report records, not unique trials; use `graphql_query` for full reports.
 
@@ -39,10 +41,12 @@ class DrugAssociationsApi:
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `chembl_id` (`str`): Drug identifier.
         - `fields` (`Optional[List[str]]`): Optional dot-paths to filter the response payload.
+        - `page_index` (`int`): Zero-based page (default 0).
+        - `page_size` (`int`): Diseases per page (default 10), most advanced clinical stage first.
 
         **Returns**
         - `Dict[str, Any]`: `{"drug": {"id": str, "name": str, "linkedDiseases": {"count": int, "rows": [{"id": str, "name": str, "therapeuticAreas": [...], "maxClinicalStage": str, "clinicalReportCount": int}, ...]}}}`.
-          Use `graphql_query` for full clinical reports.
+          `count` is the upstream total, not the page length. Use `graphql_query` for full clinical reports.
 
         **Errors**
         - GraphQL and network failures are surfaced via the client.
@@ -55,11 +59,11 @@ class DrugAssociationsApi:
         ```
         """
         graphql_query = """
-        query DrugLinkedDiseases($chemblId: String!) {
+        query DrugLinkedDiseases($chemblId: String!, $pageIndex: Int!, $pageSize: Int!) {
             drug(chemblId: $chemblId) {
                 id
                 name
-                indications {
+                indications(page: {index: $pageIndex, size: $pageSize}) {
                     count
                     rows {
                         id
@@ -81,7 +85,10 @@ class DrugAssociationsApi:
             }
         }
         """
-        result = await client._query(graphql_query, {"chemblId": chembl_id})
+        result = await client._query(
+            graphql_query,
+            {"chemblId": chembl_id, "pageIndex": page_index, "pageSize": page_size},
+        )
         drug = result.get("drug")
         if isinstance(drug, dict):
             indications = drug.pop("indications", None)
@@ -97,7 +104,10 @@ class DrugAssociationsApi:
                         if "clinicalReportCount" in row:
                             disease.setdefault("clinicalReportCount", row["clinicalReportCount"])
                         rows.append(disease)
-                drug["linkedDiseases"] = {"count": len(rows), "rows": rows}
+                drug["linkedDiseases"] = {
+                    "count": indications.get("count", len(rows)),
+                    "rows": rows,
+                }
         return select_fields(result, fields)
 
     async def get_drug_linked_targets(
@@ -181,8 +191,8 @@ class DrugAssociationsApi:
         start_month: Optional[int] = None,
         end_year: Optional[int] = None,
         end_month: Optional[int] = None,
-        cursor: Optional[str] = None,
-        size: Optional[int] = None,
+        page_index: int = 0,
+        page_size: int = 25,
     ) -> Dict[str, Any]:
         """Return literature co-occurrence records mentioning a drug.
 
@@ -201,11 +211,11 @@ class DrugAssociationsApi:
         - `additional_entity_ids` (`Optional[List[str]]`): Co-filter entities.
         - `start_year` / `end_year` (`Optional[int]`): Year filters.
         - `start_month` / `end_month` (`Optional[int]`): Month filters.
-        - `cursor` (`Optional[str]`): Pagination cursor.
-        - `size` (`Optional[int]`): Deprecated and ignored; every call returns the full upstream page.
+        - `page_index` (`int`): Zero-based page (default 0).
+        - `page_size` (`int`): Publications per page (default 25).
 
         **Returns**
-        - `Dict[str, Any]`: `{"drug": {"literatureOcurrences": {"count": int, "rows": [...]}}}`.
+        - `Dict[str, Any]`: `{"drug": {"literatureOcurrences": {"count": int, "stats": {"earliestPubDate": int}, "rows": [...]}}}`.
         """
         graphql_query = """
         query DrugLiteratureOcurrences(
@@ -215,7 +225,8 @@ class DrugAssociationsApi:
             $startMonth: Int,
             $endYear: Int,
             $endMonth: Int,
-            $cursor: String
+            $pageIndex: Int!,
+            $pageSize: Int!
         ) {
             drug(chemblId: $chemblId) {
                 id
@@ -226,12 +237,10 @@ class DrugAssociationsApi:
                     startMonth: $startMonth,
                     endYear: $endYear,
                     endMonth: $endMonth,
-                    cursor: $cursor
+                    page: {index: $pageIndex, size: $pageSize}
                 ) {
                     count
-                    filteredCount
-                    earliestPubYear
-                    cursor
+                    stats { earliestPubDate }
                     rows {
                         pmid
                         pmcid
@@ -251,7 +260,8 @@ class DrugAssociationsApi:
                 start_month=start_month,
                 end_year=end_year,
                 end_month=end_month,
-                cursor=cursor,
+                page_index=page_index,
+                page_size=page_size,
             ),
         )
 
@@ -284,7 +294,7 @@ class DrugAssociationsApi:
         - `additional_entity_ids` (`Optional[List[str]]`): Additional entity IDs for similarity context.
 
         **Returns**
-        - `Dict[str, Any]`: `{"drug": {"similarEntities": [{"score": float, "object": {"__typename": str, "id": str, ...}}, ...]}}`.
+        - `Dict[str, Any]`: `{"drug": {"similarEntities": {"count": int, "rows": [{"score": float, "object": {"__typename": str, "id": str, ...}}, ...]}}}`.
           Drug objects carry `name`, `drugType`, `maximumClinicalStage`,
           `drugWarnings` and the derived legacy flags; Target objects
           `approvedSymbol`; Disease objects `name`.
@@ -302,30 +312,36 @@ class DrugAssociationsApi:
                 name
                 similarEntities(
                     threshold: $threshold,
-                    size: $size,
                     entityNames: $entityNames,
-                    additionalIds: $additionalIds
+                    additionalIds: $additionalIds,
+                    page: {index: 0, size: $size}
                 ) {
-                    score
-                    object {
-                        __typename
-                        ... on Drug {
-                            id
-                            name
-                            drugType
-                            maximumClinicalStage
-                            drugWarnings {
-                                warningType
-                                toxicityClass
+                    count
+                    rows {
+                        score
+                        object {
+                            __typename
+                            ... on Drug {
+                                id
+                                name
+                                drugType
+                                maximumClinicalStage
+                                drugWarnings(page: {index: 0, size: 20}) {
+                                    count
+                                    rows {
+                                        warningType
+                                        toxicityClass
+                                    }
+                                }
                             }
-                        }
-                        ... on Target {
-                            id
-                            approvedSymbol
-                        }
-                        ... on Disease {
-                            id
-                            name
+                            ... on Target {
+                                id
+                                approvedSymbol
+                            }
+                            ... on Disease {
+                                id
+                                name
+                            }
                         }
                     }
                 }
@@ -341,10 +357,9 @@ class DrugAssociationsApi:
             "additionalIds": additional_entity_ids,
         }
         result = await client._query(graphql_query, filter_none_values(variables))
-        rows = (result.get("drug") or {}).get("similarEntities")
-        if isinstance(rows, list):
-            for row in rows:
-                entity = row.get("object") if isinstance(row, dict) else None
-                if isinstance(entity, dict) and entity.get("__typename") == "Drug":
-                    add_legacy_drug_fields(entity)
+        similar = (result.get("drug") or {}).get("similarEntities") or {}
+        for row in similar.get("rows") or []:
+            entity = row.get("object") if isinstance(row, dict) else None
+            if isinstance(entity, dict) and entity.get("__typename") == "Drug":
+                add_legacy_drug_fields(entity)
         return result

@@ -39,14 +39,19 @@ class TestDrugTools:
         assert "adverseEvents" in result["drug"]
 
     async def test_get_drug_linked_diseases(self, client: OpenTargetsClient):
-        result = await self.drug_api.get_drug_linked_diseases(client, TEST_DRUG_ID_VEMURAFENIB)
-        assert result is not None
-        assert "drug" in result
-        assert result["drug"] is not None
-        assert "linkedDiseases" in result["drug"]
-        if result["drug"]["linkedDiseases"]:
-            assert "count" in result["drug"]["linkedDiseases"]
-            assert "rows" in result["drug"]["linkedDiseases"]
+        first = await self.drug_api.get_drug_linked_diseases(
+            client, TEST_DRUG_ID_VEMURAFENIB, page_size=3
+        )
+        second = await self.drug_api.get_drug_linked_diseases(
+            client, TEST_DRUG_ID_VEMURAFENIB, page_index=1, page_size=3
+        )
+        linked = first["drug"]["linkedDiseases"]
+        # count is the upstream total, not the page length.
+        assert linked["count"] > 3
+        assert len(linked["rows"]) == 3
+        first_ids = {row["id"] for row in linked["rows"]}
+        second_ids = {row["id"] for row in second["drug"]["linkedDiseases"]["rows"]}
+        assert second_ids and not first_ids & second_ids
 
     async def test_get_drug_linked_targets(self, client: OpenTargetsClient):
         result = await self.drug_api.get_drug_linked_targets(client, TEST_DRUG_ID_VEMURAFENIB)
@@ -78,7 +83,7 @@ class TestDrugTools:
         assert "pharmacogenomics" in result["drug"]
 
     async def test_get_drug_literature_occurrences(self, client: OpenTargetsClient):
-        result = await self.drug_api.get_drug_literature_occurrences(client, TEST_DRUG_ID_VEMURAFENIB, size=5)
+        result = await self.drug_api.get_drug_literature_occurrences(client, TEST_DRUG_ID_VEMURAFENIB, page_size=5)
         assert result is not None
         assert "drug" in result
         assert result["drug"] is not None
@@ -171,16 +176,19 @@ async def test_drug_similar_entities_adds_legacy_fields_only_to_drugs():
         "__typename": "Drug",
         "id": "CHEMBL3301610",
         "maximumClinicalStage": "APPROVAL",
-        "drugWarnings": [],
+        "drugWarnings": {"count": 0, "rows": []},
     }
     response = {
         "drug": {
             "id": TEST_DRUG_ID_VEMURAFENIB,
-            "similarEntities": [
-                {"score": 0.9, "object": dict(drug)},
-                {"score": 0.8, "object": dict(target)},
-                {"score": 0.7, "object": dict(disease)},
-            ],
+            "similarEntities": {
+                "count": 3,
+                "rows": [
+                    {"score": 0.9, "object": dict(drug)},
+                    {"score": 0.8, "object": dict(target)},
+                    {"score": 0.7, "object": dict(disease)},
+                ],
+            },
         }
     }
 
@@ -190,7 +198,7 @@ async def test_drug_similar_entities_adds_legacy_fields_only_to_drugs():
         entity_names=["drug", "target", "disease"],
     )
 
-    objects = [row["object"] for row in result["drug"]["similarEntities"]]
+    objects = [row["object"] for row in result["drug"]["similarEntities"]["rows"]]
     assert objects[0]["isApproved"] is True
     assert objects[0]["maximumClinicalTrialPhase"] == 4
     assert objects[1:] == [target, disease]

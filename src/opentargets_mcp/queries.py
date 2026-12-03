@@ -109,7 +109,7 @@ class OpenTargetsClient:
 
     def __init__(
         self,
-        base_url: str = "https://api.platform.opentargets.org/api/v4/graphql",
+        base_url: str = "https://api.platform.opentargets.org/graphql",
         cache_ttl: int = 3600,
         cache_max_entries: int = 2048,
         max_retries: int = 3,

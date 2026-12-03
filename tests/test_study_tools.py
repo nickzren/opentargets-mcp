@@ -2,7 +2,7 @@
 import pytest
 from opentargets_mcp.queries import OpenTargetsClient
 from opentargets_mcp.tools.study import StudyApi
-from .conftest import TEST_DISEASE_ID_ASTHMA, TEST_STUDY_ID
+from .conftest import TEST_DISEASE_ID_ASTHMA, TEST_STUDY_ID, TEST_VARIANT_ID_1
 
 
 @pytest.mark.asyncio
@@ -47,27 +47,26 @@ class TestStudyTools:
         if not rows:
             pytest.skip("No credible sets returned for the fixture study ID.")
 
-        study_locus_id = rows[0]["studyLocusId"]
-        result = await self.study_api.get_credible_set_by_id(client, study_locus_id)
-        assert result is not None
-        assert "credibleSet" in result
+        credible_set_id = rows[0]["credibleSetId"]
+        result = await self.study_api.get_credible_set_by_id(client, credible_set_id)
+        assert result["credibleSet"]["credibleSetId"] == credible_set_id
+        assert result["credibleSet"]["leadVariant"]["id"]
+
+        by_ids = await self.study_api.get_credible_sets(client, credible_set_ids=[credible_set_id])
+        assert [row["credibleSetId"] for row in by_ids["credibleSets"]["rows"]] == [credible_set_id]
 
     async def test_get_credible_set_colocalisation(self, client: OpenTargetsClient):
         # First get a valid credible set ID
         result = await self.study_api.get_credible_sets(
-            client, study_types=["gwas"], page_size=1
+            client, variant_ids=[TEST_VARIANT_ID_1], study_types=["gwas"], page_size=1
         )
-        assert result is not None
-        assert "credibleSets" in result
-        if result.get("credibleSets", {}).get("rows"):
-            cs_id = result["credibleSets"]["rows"][0]["studyLocusId"]
-            coloc_result = await self.study_api.get_credible_set_colocalisation(
-                client, cs_id, page_size=5
-            )
-            assert coloc_result is not None
-            assert "credibleSet" in coloc_result
-            if coloc_result.get("credibleSet"):
-                assert "colocalisation" in coloc_result["credibleSet"]
+        rows = result["credibleSets"]["rows"]
+        assert rows and rows[0]["studyType"] == "gwas"
+        coloc_result = await self.study_api.get_credible_set_colocalisation(
+            client, rows[0]["credibleSetId"], page_size=5
+        )
+        assert coloc_result["credibleSet"]["credibleSetId"] == rows[0]["credibleSetId"]
+        assert "count" in coloc_result["credibleSet"]["colocalisation"]
 
     async def test_get_credible_sets(self, client: OpenTargetsClient):
         result = await self.study_api.get_credible_sets(
@@ -83,3 +82,65 @@ class TestStudyTools:
             assert result["credibleSets"]["count"] > 0
             for row in result["credibleSets"]["rows"]:
                 assert row["studyId"] == TEST_STUDY_ID
+
+
+class _CredibleSetClient:
+    def __init__(self):
+        self.variables = None
+
+    async def _query(self, _query, variables=None):
+        self.variables = variables
+        page = {"count": 1, "rows": [{"credibleSetId": "CS1"}]}
+        if variables["byIds"]:
+            return {"credibleSets": page}
+        return {"study" if variables["byStudy"] else "variant": {"credibleSets": page}}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "kwargs, flag",
+    [
+        ({"credible_set_ids": ["CS1", "CS2"]}, "byIds"),
+        ({"study_ids": ["GCST1"]}, "byStudy"),
+        ({"variant_ids": ["1_2_A_T"], "study_types": ["eqtl"]}, "byVariant"),
+    ],
+)
+async def test_credible_sets_dispatches_one_selector_and_keeps_the_envelope(kwargs, flag):
+    client = _CredibleSetClient()
+    result = await StudyApi().get_credible_sets(client, **kwargs)
+    flags = {name: client.variables[name] for name in ("byIds", "byStudy", "byVariant")}
+    assert flags == {name: name == flag for name in flags}
+    assert result == {"credibleSets": {"count": 1, "rows": [{"credibleSetId": "CS1"}]}}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "kwargs, message",
+    [
+        ({}, "exactly one"),
+        ({"credible_set_ids": ["CS1"], "study_ids": ["GCST1"]}, "exactly one"),
+        ({"study_ids": ["GCST1", "GCST2"]}, "one ID per call"),
+        ({"variant_ids": ["1_2_A_T", "1_3_A_T"]}, "one ID per call"),
+        ({"study_ids": ["GCST1"], "study_types": ["gwas"]}, "study_types"),
+        ({"variant_ids": ["1_2_A_T"], "regions": ["1:1-2"]}, "regions"),
+    ],
+)
+async def test_credible_sets_rejects_filters_upstream_cannot_apply(kwargs, message):
+    from opentargets_mcp.exceptions import ValidationError
+
+    class _UnusedClient:
+        async def _query(self, *_args, **_kwargs):  # pragma: no cover - must not run
+            raise AssertionError("query should not be issued for rejected arguments")
+
+    with pytest.raises(ValidationError, match=message):
+        await StudyApi().get_credible_sets(_UnusedClient(), **kwargs)
+
+
+@pytest.mark.asyncio
+async def test_credible_sets_returns_null_for_an_unknown_study():
+    class _NullClient:
+        async def _query(self, *_args, **_kwargs):
+            return {"study": None}
+
+    result = await StudyApi().get_credible_sets(_NullClient(), study_ids=["GCST0"])
+    assert result == {"credibleSets": None}

@@ -6,6 +6,24 @@ from typing import Any, Dict, List, Optional
 from ..queries import OpenTargetsClient
 from ..utils import add_legacy_drug_fields
 
+
+async def _query_rows(
+    client: OpenTargetsClient,
+    graphql_query: str,
+    root: str,
+    ids_variable: str,
+    ids: List[str],
+) -> Dict[str, Any]:
+    """Run a batch query sized to return every requested ID, as a plain list."""
+    result = await client._query(
+        graphql_query, {ids_variable: ids, "size": max(len(ids), 1)}
+    )
+    page = result.get(root)
+    if isinstance(page, dict):
+        result[root] = page.get("rows")
+    return result
+
+
 class MetaApi:
     """
     Contains methods for metadata and utility queries.
@@ -27,7 +45,7 @@ class MetaApi:
         - `client` (`OpenTargetsClient`): Asynchronous GraphQL client configured for the Open Targets Platform.
 
         **Returns**
-        - `Dict[str, Any]`: GraphQL payload shaped as `{"meta": {"name": str, "apiVersion": {"x": int, "y": int, "z": int}, "dataVersion": {"year": int, "month": int, "iteration": int}}}`.
+        - `Dict[str, Any]`: GraphQL payload shaped as `{"meta": {"name": str, "product": str, "apiVersion": {"year": str, "month": str, "revision": str}, "dataVersion": {"year": str, "month": str, "revision": str}}}`.
 
         **Errors**
         - Propagates `OpenTargetsClient` GraphQL errors if the API call fails.
@@ -44,15 +62,16 @@ class MetaApi:
         query ApiMetadata {
             meta {
                 name
+                product
                 apiVersion {
-                    x
-                    y
-                    z
+                    year
+                    month
+                    revision
                 }
                 dataVersion {
                     year
                     month
-                    iteration
+                    revision
                 }
             }
         }
@@ -61,8 +80,6 @@ class MetaApi:
 
     async def get_association_datasources(self, client: OpenTargetsClient) -> Dict[str, Any]:
         """List sources contributing target–disease association evidence.
-        The 26.09 release returns `[]` upstream; datasource ids also appear in
-        the GraphQL field `associatedDiseases.rows.datasourceScores`.
 
         **When to use**
         - Build UI filters keyed by association datasource or datatype
@@ -139,45 +156,6 @@ class MetaApi:
         """
         return await client._query(graphql_query)
 
-    async def get_gene_ontology_terms(self, client: OpenTargetsClient, go_ids: List[str]) -> Dict[str, Any]:
-        """Resolve Gene Ontology identifiers to human-readable labels.
-
-        **When to use**
-        - Validate GO identifiers returned from other tools before display
-        - Enrich reports with GO term names without leaving the MCP workflow
-        - Build mappings between GO IDs and strings for downstream annotation
-
-        **When not to use**
-        - Discovering GO IDs from free text (use `search_entities` instead)
-        - Listing targets annotated to a GO term (use target biology tools)
-
-        **Parameters**
-        - `client` (`OpenTargetsClient`): GraphQL client instance.
-        - `go_ids` (`List[str]`): One or more identifiers such as `"GO:0006915"`. Provide 1–50 IDs per call for best performance.
-
-        **Returns**
-        - `Dict[str, Any]`: Response shaped as `{"geneOntologyTerms": [{"id": str, "name": str}, ...]}`; unknown IDs come back as `null` entries.
-
-        **Errors**
-        - GraphQL and network errors are surfaced directly from `OpenTargetsClient`.
-
-        **Example**
-        ```python
-        meta_api = MetaApi()
-        terms = await meta_api.get_gene_ontology_terms(client, ["GO:0005515"])
-        print(terms["geneOntologyTerms"][0]["name"])
-        ```
-        """
-        graphql_query = """
-        query GeneOntologyTerms($goIds: [String!]!) {
-            geneOntologyTerms(goIds: $goIds) {
-                id
-                name: label
-            }
-        }
-        """
-        return await client._query(graphql_query, {"goIds": go_ids})
-
     async def get_targets_batch(
         self,
         client: OpenTargetsClient,
@@ -202,27 +180,29 @@ class MetaApi:
         - `Dict[str, Any]`: `{"targets": [{"id": str, "approvedSymbol": str, "approvedName": str, ...}, ...]}`.
         """
         graphql_query = """
-        query TargetsBatch($ensemblIds: [String!]!) {
-            targets(ensemblIds: $ensemblIds) {
-                id
-                approvedSymbol
-                approvedName
-                biotype
-                functionDescriptions
-                genomicLocation {
-                    chromosome
-                    start
-                    end
-                    strand
-                }
-                proteinIds {
+        query TargetsBatch($ensemblIds: [String!]!, $size: Int!) {
+            targets(ensemblIds: $ensemblIds, page: {index: 0, size: $size}) {
+                rows {
                     id
-                    source
+                    approvedSymbol
+                    approvedName
+                    biotype
+                    functionDescriptions
+                    genomicLocation {
+                        chromosome
+                        start
+                        end
+                        strand
+                    }
+                    proteinIds {
+                        id
+                        source
+                    }
                 }
             }
         }
         """
-        return await client._query(graphql_query, {"ensemblIds": ensembl_ids})
+        return await _query_rows(client, graphql_query, "targets", "ensemblIds", ensembl_ids)
 
     async def get_diseases_batch(
         self,
@@ -248,24 +228,26 @@ class MetaApi:
         - `Dict[str, Any]`: `{"diseases": [{"id": str, "name": str, "description": str, ...}, ...]}`.
         """
         graphql_query = """
-        query DiseasesBatch($efoIds: [String!]!) {
-            diseases(efoIds: $efoIds) {
-                id
-                name
-                description
-                therapeuticAreas {
+        query DiseasesBatch($efoIds: [String!]!, $size: Int!) {
+            diseases(efoIds: $efoIds, page: {index: 0, size: $size}) {
+                rows {
                     id
                     name
+                    description
+                    therapeuticAreas {
+                        id
+                        name
+                    }
+                    synonyms {
+                        relation
+                        terms
+                    }
+                    dbXRefs
                 }
-                synonyms {
-                    relation
-                    terms
-                }
-                dbXRefs
             }
         }
         """
-        return await client._query(graphql_query, {"efoIds": efo_ids})
+        return await _query_rows(client, graphql_query, "diseases", "efoIds", efo_ids)
 
     async def get_drugs_batch(
         self,
@@ -288,30 +270,33 @@ class MetaApi:
         - `chembl_ids` (`List[str]`): List of ChEMBL IDs (e.g., `["CHEMBL1201583", "CHEMBL3308093"]`).
 
         **Returns**
-        - `Dict[str, Any]`: `{"drugs": [{"id": str, "name": str, "drugType": str, ...}, ...]}`.
+        - `Dict[str, Any]`: `{"drugs": [{"id": str, "name": str, "drugType": str, "drugWarnings": {"count": int, "rows": [...]}, ...}, ...]}`.
         """
         graphql_query = """
-        query DrugsBatch($chemblIds: [String!]!) {
-            drugs(chemblIds: $chemblIds) {
-                id
-                name
-                drugType
-                description
-                maximumClinicalStage
-                drugWarnings {
-                    warningType
-                    toxicityClass
+        query DrugsBatch($chemblIds: [String!]!, $size: Int!) {
+            drugs(chemblIds: $chemblIds, page: {index: 0, size: $size}) {
+                rows {
+                    id
+                    name
+                    drugType
+                    description
+                    maximumClinicalStage
+                    drugWarnings(page: {index: 0, size: 20}) {
+                        count
+                        rows {
+                            warningType
+                            toxicityClass
+                        }
+                    }
+                    synonyms { label source }
+                    tradeNames { label source }
                 }
-                synonyms { label source }
-                tradeNames { label source }
             }
         }
         """
-        result = await client._query(graphql_query, {"chemblIds": chembl_ids})
-        drugs = result.get("drugs")
-        if isinstance(drugs, list):
-            for drug in drugs:
-                add_legacy_drug_fields(drug)
+        result = await _query_rows(client, graphql_query, "drugs", "chemblIds", chembl_ids)
+        for drug in result.get("drugs") or []:
+            add_legacy_drug_fields(drug)
         return result
 
     async def map_ids(
@@ -351,7 +336,7 @@ class MetaApi:
         ```
         """
         graphql_query = """
-        query MapIds($queryTerms: [String!]!, $entityNames: [String!]) {
+        query MapIds($queryTerms: [String!]!, $entityNames: [EntityType!]) {
             mapIds(queryTerms: $queryTerms, entityNames: $entityNames) {
                 total
                 mappings {
@@ -382,7 +367,7 @@ class MetaApi:
                                 drugType
                             }
                             ... on Variant {
-                                id
+                                id: variantId
                                 chromosome
                                 position
                                 rsIds

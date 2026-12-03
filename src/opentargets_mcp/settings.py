@@ -25,7 +25,7 @@ class ServerSettings(BaseSettings):
         le=65535,
     )
     open_targets_api_url: HttpUrl = Field(
-        default=HttpUrl("https://api.platform.opentargets.org/api/v4/graphql"),
+        default=HttpUrl("https://api.platform.opentargets.org/graphql"),
         alias="OPEN_TARGETS_API_URL",
     )
     open_targets_rate_limit_enabled: bool = Field(

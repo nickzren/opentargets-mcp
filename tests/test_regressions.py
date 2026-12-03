@@ -18,7 +18,6 @@ from opentargets_mcp.tools.variant import VariantApi
 import opentargets_mcp.tools.graphql as graphql_module
 from opentargets_mcp.utils import (
     flatten_mechanism_targets,
-    page_list,
     promote_clinical_candidates,
     validate_required_int,
 )
@@ -448,13 +447,12 @@ def test_promote_clinical_candidates_preserves_legacy_known_drugs_shape():
         }
     }
 
-    promote_clinical_candidates(parent, page_size=1)
+    promote_clinical_candidates(parent)
 
     assert "drugAndClinicalCandidates" not in parent
     known_drugs = parent["knownDrugs"]
-    # count is the upstream total, not the page length.
     assert known_drugs["count"] == 2
-    assert len(known_drugs["rows"]) == 1
+    assert len(known_drugs["rows"]) == 2
     row = known_drugs["rows"][0]
     assert row["phase"] == 3
     assert row["status"] == "Completed"
@@ -472,16 +470,6 @@ def test_subcellular_locations_query_selects_target_modifier():
     ).read_text()
     body = source.split("query TargetSubcellularLocations", 1)[1].split('"""', 1)[0]
     assert "targetModifier" in body
-
-
-def test_page_list_preserves_client_side_slice_behavior():
-    assert page_list(["a", "b", "c", "d"], page_index=1, page_size=2) == [
-        "c",
-        "d",
-    ]
-    assert page_list({"not": "a list"}, page_index=1, page_size=2) == {
-        "not": "a list"
-    }
 
 
 def test_best_hit_helper_preserves_full_hit_and_id_access():
@@ -566,33 +554,6 @@ async def test_get_similar_targets_selects_every_entity_type():
 
 
 @pytest.mark.asyncio
-async def test_variant_evidences_rejects_none_size():
-    api = VariantApi()
-    client = OpenTargetsClient()
-    try:
-        with pytest.raises(ValidationError):
-            await api.get_variant_evidences(client, "1_154453788_C_T", size=None)
-    finally:
-        await client.close()
-
-
-@pytest.mark.asyncio
-async def test_target_disease_evidence_rejects_none_size():
-    api = EvidenceApi()
-    client = OpenTargetsClient()
-    try:
-        with pytest.raises(ValidationError):
-            await api.get_target_disease_evidence(
-                client,
-                "ENSG00000157764",
-                "EFO_0003884",
-                size=None,
-            )
-    finally:
-        await client.close()
-
-
-@pytest.mark.asyncio
 async def test_target_disease_evidence_supports_fields_projection():
     class _FakeClient:
         async def _query(self, *_args, **_kwargs):
@@ -613,37 +574,6 @@ async def test_target_disease_evidence_supports_fields_projection():
         fields=["target.evidences.rows.id"],
     )
     assert result == {"target": {"evidences": {"rows": [{"id": "ev1"}]}}}
-
-
-@pytest.mark.asyncio
-async def test_target_disease_biomarkers_returns_only_biomarker_rows():
-    class _FakeClient:
-        async def _query(self, *_args, **_kwargs):
-            return {
-                "disease": {
-                    "evidences": {
-                        "count": 40,
-                        "rows": [
-                            {"id": "1", "biomarkerName": "PD-L1"},
-                            {"id": "2", "biomarkers": {"geneExpression": []}},
-                            {"id": "3", "biomarkerName": None, "biomarkers": None},
-                        ],
-                    }
-                }
-            }
-
-    api = EvidenceApi()
-    result = await api.get_target_disease_biomarkers(
-        _FakeClient(),
-        "ENSG00000157764",
-        "EFO_0003884",
-    )
-    rows = result["target"]["evidences"]["rows"]
-    assert [row["id"] for row in rows] == ["1"]
-    assert result["target"]["evidences"]["count"] == 1
-    assert result["target"]["evidences"]["unfilteredCount"] == 3
-    assert result["target"]["evidences"]["filteredCount"] == 1
-    assert result["target"]["evidences"]["upstreamCount"] == 40
 
 
 @pytest.mark.asyncio
@@ -815,13 +745,14 @@ async def test_credible_sets_supports_fields_projection():
             return {
                 "credibleSets": {
                     "count": 1,
-                    "rows": [{"studyLocusId": "SL1", "studyId": "GCST001"}],
+                    "rows": [{"credibleSetId": "CS1", "studyId": "GCST001"}],
                 }
             }
 
     api = StudyApi()
     result = await api.get_credible_sets(
         _FakeClient(),
+        credible_set_ids=["CS1"],
         fields=["credibleSets.rows.studyId"],
     )
     assert result == {"credibleSets": {"rows": [{"studyId": "GCST001"}]}}

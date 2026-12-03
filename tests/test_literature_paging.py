@@ -1,8 +1,7 @@
 """Offline paging tests for the literature occurrence tools.
 
-Upstream takes no page size: each cursor advances one full page (25 rows).
-Trimming a page to `size` therefore skipped the trimmed rows forever, so
-`size` is ignored and every row must be reachable exactly once.
+Upstream pages by `page: {index, size}`; walking the pages must reach every
+row exactly once and report the upstream total throughout.
 """
 
 import pytest
@@ -11,10 +10,7 @@ from opentargets_mcp.tools.disease import DiseaseApi
 from opentargets_mcp.tools.drug import DrugApi
 from opentargets_mcp.tools.target import TargetApi
 
-PAGES = {
-    None: ([str(pmid) for pmid in range(1, 26)], "page-2"),
-    "page-2": ([str(pmid) for pmid in range(26, 31)], None),
-}
+PMIDS = [str(pmid) for pmid in range(1, 31)]
 
 TOOLS = [
     (TargetApi().get_target_literature_occurrences, "target", "ENSG00000157764"),
@@ -30,13 +26,15 @@ class _PagedClient:
 
     async def _query(self, _query, variables=None):
         self.variables.append(variables or {})
-        pmids, cursor = PAGES[(variables or {}).get("cursor")]
+        start = variables["pageIndex"] * variables["pageSize"]
         return {
             self.entity_key: {
                 "literatureOcurrences": {
-                    "count": 30,
-                    "cursor": cursor,
-                    "rows": [{"pmid": pmid} for pmid in pmids],
+                    "count": len(PMIDS),
+                    "rows": [
+                        {"pmid": pmid}
+                        for pmid in PMIDS[start : start + variables["pageSize"]]
+                    ],
                 }
             }
         }
@@ -44,20 +42,21 @@ class _PagedClient:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("tool, entity_key, entity_id", TOOLS)
-@pytest.mark.parametrize("size_kwargs", [{}, {"size": 20}, {"size": 1}])
-async def test_literature_cursor_traversal_sees_every_row_once(
-    tool, entity_key, entity_id, size_kwargs
+@pytest.mark.parametrize("size_kwargs, page_size", [({}, 25), ({"page_size": 7}, 7)])
+async def test_literature_page_traversal_sees_every_row_once(
+    tool, entity_key, entity_id, size_kwargs, page_size
 ):
     client = _PagedClient(entity_key)
     seen = []
-    cursor = None
+    page_index = 0
     while True:
-        result = await tool(client, entity_id, cursor=cursor, **size_kwargs)
+        result = await tool(client, entity_id, page_index=page_index, **size_kwargs)
         literature = result[entity_key]["literatureOcurrences"]
-        seen.extend(row["pmid"] for row in literature["rows"])
-        cursor = literature["cursor"]
-        if cursor is None:
+        assert literature["count"] == len(PMIDS)
+        if not literature["rows"]:
             break
+        seen.extend(row["pmid"] for row in literature["rows"])
+        page_index += 1
 
-    assert seen == [str(pmid) for pmid in range(1, 31)]
-    assert all("size" not in variables for variables in client.variables)
+    assert seen == PMIDS
+    assert all(variables["pageSize"] == page_size for variables in client.variables)

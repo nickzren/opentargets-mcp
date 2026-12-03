@@ -59,7 +59,7 @@ Use names or IDs: gene symbols, disease and drug names, rsIDs, or Ensembl, MONDO
 
 ## Tools
 
-68 tools. Run `uvx opentargets-mcp --list-tools` for the full list.
+65 tools. Run `uvx opentargets-mcp --list-tools` for the full list.
 
 | Area | Examples |
 |---|---|
@@ -75,6 +75,8 @@ Use names or IDs: gene symbols, disease and drug names, rsIDs, or Ensembl, MONDO
 Many tools accept `fields` (dot-paths such as `["target.approvedSymbol"]`) to return only what you need. For anything the curated tools don't cover, use `graphql_query`.
 
 Evidence results include datasource IDs and PubMed references where available. Use `get_api_metadata` to record the Open Targets API and data release with your analysis. `clinicalReportCount` counts report records, not unique trials; use `graphql_query` for full reports.
+
+Paged results come back as `{count, rows}`; `count` is the total, so check it before concluding something is absent. Target–disease evidence includes rows annotated on descendant diseases, and each row names the disease it was annotated on. Credible set IDs change between Open Targets releases.
 
 ## How it works
 
@@ -121,7 +123,7 @@ The defaults work for local use. To change them, set environment variables or pa
 | `MCP_TRANSPORT` | `--transport` | `stdio` (also `http`, `sse`) |
 | `FASTMCP_SERVER_HOST` | `--host` | `0.0.0.0` |
 | `FASTMCP_SERVER_PORT` | `--port` | `8000` |
-| `OPEN_TARGETS_API_URL` | `--api` | `https://api.platform.opentargets.org/api/v4/graphql` |
+| `OPEN_TARGETS_API_URL` | `--api` | `https://api.platform.opentargets.org/graphql` |
 | `OPEN_TARGETS_RATE_LIMIT_RPS` | `--rate-limit-rps` | `0` (off); limits incoming MCP requests |
 | `OPEN_TARGETS_RATE_LIMIT_BURST` | `--rate-limit-burst` | `20` |
 
@@ -152,6 +154,17 @@ uv run pytest -m live         # calls the Open Targets API
 ```
 
 Example scripts are in [`examples/`](https://github.com/nickzren/opentargets-mcp/tree/main/examples).
+
+## Upgrading to 0.8
+
+0.8 moves to the GraphQL API that Open Targets introduced with the 26.12 release; the previous API is switched off on 1 February 2027. If you set `OPEN_TARGETS_API_URL` to the old `/api/v4/graphql` address, remove it.
+
+- **Paging**: `cursor` is gone. Evidence, literature and disease known-drug tools take `page_index` and `page_size`.
+- **Lists became pages**: drug warnings, pharmacogenomics, mouse phenotypes, DepMap essentiality and similar entities return `{count, rows}`.
+- **Credible sets**: `study_locus_id` is now `credible_set_id`, and fields follow the new names (`credibleSetId`, `leadVariant`, `fineMappingMethod`, `logBayesFactor`). `get_credible_sets` takes credible set IDs, one study or one variant; filtering by region is no longer possible.
+- **Evidence scope**: `get_target_disease_evidence` no longer takes `enable_indirect`, because the API always includes descendant diseases. `get_target_disease_biomarkers` keeps it and reads the Cancer Biomarkers datasource.
+- **Approval**: `isApproved` is true only at clinical stage `APPROVAL`; a Phase 4 trial no longer counts.
+- **Removed**: `get_gene_ontology_terms`, `get_disease_otar_projects` and `get_target_tep`, whose data the API no longer serves.
 
 ## License
 

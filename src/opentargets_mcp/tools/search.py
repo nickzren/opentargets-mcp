@@ -40,7 +40,7 @@ class SearchApi:
     ) -> Dict[str, Any]:
         """A private helper method for a direct, simple search."""
         graphql_query = """
-        query SearchEntities($queryString: String!, $entityNames: [String!], $pageIndex: Int!, $pageSize: Int!) {
+        query SearchEntities($queryString: String!, $entityNames: [EntityType!], $pageIndex: Int!, $pageSize: Int!) {
             search(
                 queryString: $queryString,
                 entityNames: $entityNames,
@@ -59,7 +59,7 @@ class SearchApi:
                         ... on Target { id, approvedSymbol, approvedName, biotype }
                         ... on Disease { id, name, description, therapeuticAreas { id, name } }
                         ... on Drug { id, name, drugType, maximumClinicalStage }
-                        ... on Variant { id, chromosome, position, rsIds }
+                        ... on Variant { id: variantId, chromosome, position, rsIds }
                         ... on Study { id, studyType, traitFromSource }
                     }
                 }
@@ -257,7 +257,7 @@ class SearchApi:
         - `entity_names` (`Optional[List[str]]`): Restrict results to `["target"]`, `["disease"]`, `["drug"]`, or a combination; defaults to the API's mix of all three.
 
         **Returns**
-        - `Dict[str, Any]`: GraphQL payload `{"target": {"id": str, "approvedSymbol": str, "similarEntities": [{"score": float, "object": {"__typename": str, "id": str, ...}}]}}`.
+        - `Dict[str, Any]`: GraphQL payload `{"target": {"id": str, "approvedSymbol": str, "similarEntities": {"count": int, "rows": [{"score": float, "object": {"__typename": str, "id": str, ...}}]}}}`.
 
         **Errors**
         - Raises GraphQL/network exceptions from `OpenTargetsClient` if the query fails.
@@ -266,7 +266,7 @@ class SearchApi:
         ```python
         search_api = SearchApi()
         similar = await search_api.get_similar_targets(client, "ENSG00000157764", threshold=0.6)
-        logger.info([hit["object"]["approvedSymbol"] for hit in similar["target"]["similarEntities"]])
+        logger.info([hit["object"]["approvedSymbol"] for hit in similar["target"]["similarEntities"]["rows"]])
         ```
         """
         validated_size = validate_required_int(size, "size")
@@ -280,13 +280,18 @@ class SearchApi:
             target(ensemblId: $entityId) {
                 id
                 approvedSymbol
-                similarEntities(threshold: $threshold, size: $size, entityNames: $entityNames) {
-                    score
-                    object {
-                        __typename
-                        ... on Target { id, approvedSymbol, approvedName }
-                        ... on Disease { id, name }
-                        ... on Drug { id, name, drugType, maximumClinicalStage }
+                similarEntities(
+                    threshold: $threshold, entityNames: $entityNames, page: {index: 0, size: $size}
+                ) {
+                    count
+                    rows {
+                        score
+                        object {
+                            __typename
+                            ... on Target { id, approvedSymbol, approvedName }
+                            ... on Disease { id, name }
+                            ... on Drug { id, name, drugType, maximumClinicalStage }
+                        }
                     }
                 }
             }
@@ -326,7 +331,7 @@ class SearchApi:
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `query_string` (`Optional[str]`): Free-text term; defaults to `"*"` (all records) when omitted.
         - `category_id` (`Optional[str]`): Restrict facets to one category, e.g. `"GO:BP"`, `"Reactome"`, `"ChEMBL Target Class"`, `"Disease"` (see `categories` in the response for the full list).
-        - `entity_names` (`Optional[List[str]]`): Limit the facet calculation to specific entity types.
+        - `entity_names` (`Optional[List[str]]`): Limit the facet calculation to `"target"` and/or `"disease"`, the only entity types with facets; defaults to both.
         - `page_index` (`int`): Zero-based index for paging facet hits.
         - `page_size` (`int`): Number of facet hits to return (default 20; capped by API).
 
@@ -349,7 +354,7 @@ class SearchApi:
 
         graphql_query = """
         query SearchFacets(
-            $queryString: String!, $categoryId: String, $entityNames: [String!], $pageIndex: Int!, $pageSize: Int!
+            $queryString: String!, $categoryId: String, $entityNames: [FacetEntity!], $pageIndex: Int!, $pageSize: Int!
         ) {
             facets(
                 queryString: $queryString, category: $categoryId, entityNames: $entityNames, page: {index: $pageIndex, size: $pageSize}
@@ -364,11 +369,7 @@ class SearchApi:
             {
                 "queryString": query_string,
                 "categoryId": category_id,
-                "entityNames": (
-                    entity_names
-                    if entity_names
-                    else ["target", "disease", "drug", "variant", "study"]
-                ),
+                "entityNames": entity_names or ["target", "disease"],
                 "pageIndex": page_index,
                 "pageSize": page_size,
             }

@@ -4,7 +4,7 @@ Defines API methods and MCP tools related to 'Variant' entities in Open Targets.
 """
 from typing import Any, Dict, List, Optional
 from ..queries import OpenTargetsClient
-from ..utils import filter_none_values, page_list, select_fields, validate_required_int
+from ..utils import select_fields
 
 class VariantApi:
     """
@@ -49,7 +49,7 @@ class VariantApi:
         graphql_query = """
         query VariantInfo($variantId: String!) {
             variant(variantId: $variantId) {
-                id
+                id: variantId
                 variantDescription
                 chromosome
                 position
@@ -76,8 +76,6 @@ class VariantApi:
                     consequenceScore
                     impact
                     lofteePrediction
-                    polyphenPrediction
-                    siftPrediction
                     isEnsemblCanonical
                     distanceFromTss
                     uniprotAccessions
@@ -118,12 +116,13 @@ class VariantApi:
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `variant_id` (`str`): Variant identifier.
-        - `study_types` (`Optional[List[str]]`): List of `StudyTypeEnum` values to filter by.
+        - `study_types` (`Optional[List[str]]`): Study types to keep (e.g., `["gwas", "eqtl"]`).
         - `page_index` (`int`): Zero-based page number (default 0).
         - `page_size` (`int`): Number of rows per page (default 10).
 
         **Returns**
-        - `Dict[str, Any]`: `{"variant": {"id": str, "credibleSets": {"count": int, "rows": [{"studyLocusId": str, "studyId": str, "confidence": float, ...}, ...]}}}`.
+        - `Dict[str, Any]`: `{"variant": {"id": str, "credibleSets": {"count": int, "rows": [{"credibleSetId": str, "studyId": str, "confidence": int, ...}, ...]}}}`.
+          `confidence` runs from 1 (PICS from a top hit) to 4 (SuSiE with in-sample LD); `logBayesFactor` is a natural log.
 
         **Errors**
         - GraphQL/network exceptions bubble up.
@@ -138,34 +137,31 @@ class VariantApi:
         graphql_query = """
         query VariantCredibleSets(
             $variantId: String!,
-            $studyTypes: [StudyTypeEnum!],
+            $studyTypes: [StudyType!],
             $pageIndex: Int!,
             $pageSize: Int!
         ) {
             variant(variantId: $variantId) {
-                id
+                id: variantId
                 rsIds
                 credibleSets(
-                    studyTypes: $studyTypes,
+                    filter: {studyTypes: $studyTypes},
                     page: {index: $pageIndex, size: $pageSize}
                 ) {
                     count
                     rows {
-                        studyLocusId
+                        credibleSetId
                         studyId
                         studyType
                         chromosome
-                        position
-                        region
-                        beta
-                        zScore
-                        pValueMantissa
-                        pValueExponent
-                        standardError
+                        leadPosition
+                        leadBeta
+                        leadPValueMantissa
+                        leadPValueExponent
+                        leadStandardError
                         confidence
-                        finemappingMethod
-                        credibleSetIndex
-                        credibleSetlog10BF
+                        fineMappingMethod
+                        logBayesFactor
                         purityMeanR2
                         purityMinR2
                         study {
@@ -176,8 +172,8 @@ class VariantApi:
                             publicationFirstAuthor
                             publicationDate
                         }
-                        variant {
-                            id
+                        leadVariant {
+                            id: variantId
                             rsIds
                         }
                     }
@@ -185,14 +181,15 @@ class VariantApi:
             }
         }
         """
-        variables: Dict[str, Any] = {
-            "variantId": variant_id,
-            "pageIndex": page_index,
-            "pageSize": page_size,
-        }
-        if study_types is not None:
-            variables["studyTypes"] = study_types
-        return await client._query(graphql_query, variables)
+        return await client._query(
+            graphql_query,
+            {
+                "variantId": variant_id,
+                "studyTypes": study_types,
+                "pageIndex": page_index,
+                "pageSize": page_size,
+            },
+        )
 
     async def get_variant_pharmacogenomics(
         self,
@@ -219,7 +216,7 @@ class VariantApi:
         - `page_size` (`int`): Number of pharmacogenomic rows (default 10).
 
         **Returns**
-        - `Dict[str, Any]`: `{"variant": {"id": str, "rsIds": [...], "pharmacogenomics": [{"variantId": str, "genotype": str, "phenotypeText": str, "pgxCategory": str, "evidenceLevel": str, "drugs": [...], ...}, ...]}}`.
+        - `Dict[str, Any]`: `{"variant": {"id": str, "rsIds": [...], "pharmacogenomics": {"count": int, "rows": [{"variantId": str, "genotype": str, "phenotypeText": str, "pgxCategory": str, "evidenceLevel": str, "drugs": [...], ...}, ...]}}}`.
 
         **Errors**
         - GraphQL/network exceptions propagate.
@@ -228,77 +225,78 @@ class VariantApi:
         ```python
         variant_api = VariantApi()
         pgx = await variant_api.get_variant_pharmacogenomics(client, "7_140453136_A_T")
-        print(pgx["variant"]["pharmacogenomics"][0]["phenotypeText"])
+        print(pgx["variant"]["pharmacogenomics"]["rows"][0]["phenotypeText"])
         ```
         """
         graphql_query = """
-        query VariantPharmacogenomics($variantId: String!) {
+        query VariantPharmacogenomics($variantId: String!, $pageIndex: Int!, $pageSize: Int!) {
             variant(variantId: $variantId) {
-                id
+                id: variantId
                 rsIds
-                pharmacogenomics {
-                    variantId
-                    variantRsId
-                    variantFunctionalConsequenceId
-                    targetFromSourceId
-                    genotypeId
-                    genotype
-                    genotypeAnnotationText
-                    phenotypeText
-                    phenotypeFromSourceId
-                    pgxCategory
-                    evidenceLevel
-                    datasourceId
-                    datatypeId
-                    studyId
-                    literature
-                    haplotypeId
-                    haplotypeFromSourceId
-                    isDirectTarget
-                    variantFunctionalConsequence {
-                        id
-                        label
-                    }
-                    target {
-                        id
-                        approvedSymbol
-                        approvedName
-                    }
-                    drugs {
-                        drugId
-                        drugFromSource
-                        drug {
+                pharmacogenomics(page: {index: $pageIndex, size: $pageSize}) {
+                    count
+                    rows {
+                        variantId
+                        variantRsId
+                        variantFunctionalConsequenceId
+                        targetFromSourceId
+                        genotypeId
+                        genotype
+                        genotypeAnnotationText
+                        phenotypeText
+                        phenotypeFromSourceId
+                        pgxCategory
+                        evidenceLevel
+                        datasourceId
+                        datatypeId
+                        studyId
+                        literature
+                        haplotypeId
+                        haplotypeFromSourceId
+                        isDirectTarget
+                        variantFunctionalConsequence {
                             id
-                            name
-                            drugType
+                            label
+                        }
+                        target {
+                            id
+                            approvedSymbol
+                            approvedName
+                        }
+                        drugs {
+                            drugId
+                            drugFromSource
+                            drug {
+                                id
+                                name
+                                drugType
+                            }
                         }
                     }
                 }
             }
         }
         """
-        result = await client._query(graphql_query, {"variantId": variant_id})
-        variant = result.get("variant")
-        pgx = variant.get("pharmacogenomics") if isinstance(variant, dict) else None
-        if isinstance(pgx, list):
-            variant["pharmacogenomics"] = page_list(pgx, page_index, page_size)
-        return result
+        return await client._query(
+            graphql_query,
+            {"variantId": variant_id, "pageIndex": page_index, "pageSize": page_size},
+        )
 
     async def get_variant_evidences(
         self,
         client: OpenTargetsClient,
         variant_id: str,
         datasource_ids: Optional[List[str]] = None,
-        size: int = 10,
-        cursor: Optional[str] = None,
+        page_index: int = 0,
+        page_size: int = 10,
         fields: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
         """Retrieve evidence strings linking a variant to targets or diseases.
 
         **When to use**
         - Audit supporting evidence for variant-level associations
-        - Filter by datasource (e.g., `["gene_burden", "ot_differential_expression"]`)
-        - Page through evidence rows using the cursor interface
+        - Filter by datasource (e.g., `["gwas_credible_sets", "eva"]`)
+        - Page through evidence rows
 
         **When not to use**
         - Focusing on pharmacogenomics or study credible sets (use other variant APIs)
@@ -307,12 +305,12 @@ class VariantApi:
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `variant_id` (`str`): Variant identifier.
         - `datasource_ids` (`Optional[List[str]]`): Limit evidence to specific datasources.
-        - `size` (`int`): Number of evidence rows per page (default 10).
-        - `cursor` (`Optional[str]`): Pagination cursor from a previous request.
+        - `page_index` (`int`): Zero-based page (default 0).
+        - `page_size` (`int`): Number of evidence rows per page (default 10).
         - `fields` (`Optional[List[str]]`): Optional dot-paths to filter the response payload.
 
         **Returns**
-        - `Dict[str, Any]`: `{"variant": {"evidences": {"count": int, "cursor": str, "rows": [{"id": str, "score": float, "target": {...}, "disease": {...}, ...}], ...}}}`.
+        - `Dict[str, Any]`: `{"variant": {"evidences": {"count": int, "rows": [{"id": str, "score": float, "target": {...}, "disease": {...}, ...}], ...}}}`.
 
         **Errors**
         - GraphQL/network exceptions bubble up through the client.
@@ -320,27 +318,25 @@ class VariantApi:
         **Example**
         ```python
         variant_api = VariantApi()
-        evidences = await variant_api.get_variant_evidences(client, "7_140453136_A_T", size=5)
+        evidences = await variant_api.get_variant_evidences(client, "7_140453136_A_T", page_size=5)
         print(evidences["variant"]["evidences"]["rows"][0]["datasourceId"])
         ```
         """
         graphql_query = """
         query VariantEvidences(
             $variantId: String!,
-            $datasourceIds: [String!],
-            $size: Int!,
-            $cursor: String
+            $datasourceIds: [Datasource!]!,
+            $pageIndex: Int!,
+            $pageSize: Int!
         ) {
             variant(variantId: $variantId) {
-                id
+                id: variantId
                 rsIds
                 evidences(
                     datasourceIds: $datasourceIds,
-                    size: $size,
-                    cursor: $cursor
+                    page: {index: $pageIndex, size: $pageSize}
                 ) {
                     count
-                    cursor
                     rows {
                         id
                         score
@@ -373,14 +369,13 @@ class VariantApi:
             }
         }
         """
-        validated_size = validate_required_int(size, "size")
         variables = {
             "variantId": variant_id,
-            "datasourceIds": datasource_ids,
-            "size": validated_size,
-            "cursor": cursor,
+            "datasourceIds": datasource_ids or [],
+            "pageIndex": page_index,
+            "pageSize": page_size,
         }
-        result = await client._query(graphql_query, filter_none_values(variables))
+        result = await client._query(graphql_query, variables)
         return select_fields(result, fields)
 
     async def get_variant_intervals(
@@ -408,7 +403,7 @@ class VariantApi:
         - `page_size` (`int`): Number of interval rows per page (default 10).
 
         **Returns**
-        - `Dict[str, Any]`: `{"variant": {"id": str, "intervals": {"count": int, "rows": [{"intervalType": str, "score": float, "target": {...}, "biosampleName": str, ...}]}}}`.
+        - `Dict[str, Any]`: `{"variant": {"id": str, "intervals": {"count": int, "rows": [{"intervalType": str, "score": float, "target": {...}, "biosample": {...}, ...}]}}}`.
 
         **Errors**
         - GraphQL/network exceptions propagate.
@@ -418,17 +413,17 @@ class VariantApi:
         variant_api = VariantApi()
         intervals = await variant_api.get_variant_intervals(client, "1_154453788_C_T")
         for row in intervals["variant"]["intervals"]["rows"]:
-            print(row["target"]["approvedSymbol"], row["biosampleName"], row["score"])
+            print(row["target"]["approvedSymbol"], row["biosample"]["biosampleName"], row["score"])
         ```
         """
         graphql_query = """
         query VariantIntervals($variantId: String!, $pageIndex: Int!, $pageSize: Int!) {
             variant(variantId: $variantId) {
-                id
+                id: variantId
                 rsIds
                 chromosome
                 position
-                intervals: enhancerToGenes(page: {index: $pageIndex, size: $pageSize}) {
+                intervals: enhancerToGene(page: {index: $pageIndex, size: $pageSize}) {
                     count
                     rows {
                         chromosome
@@ -444,7 +439,6 @@ class VariantApi:
                         pmid
                         studyId
                         distanceToTss
-                        biosampleName
                         biosample {
                             biosampleId
                             biosampleName
@@ -507,7 +501,7 @@ class VariantApi:
         graphql_query = """
         query VariantProteinCoordinates($variantId: String!, $pageIndex: Int!, $pageSize: Int!) {
             variant(variantId: $variantId) {
-                id
+                id: variantId
                 rsIds
                 chromosome
                 position
@@ -539,7 +533,7 @@ class VariantApi:
                             approvedName
                         }
                         variant {
-                            id
+                            id: variantId
                             rsIds
                         }
                     }

@@ -83,17 +83,12 @@ def _project_field_tree(value: Any, spec: dict[str, Any]) -> Any:
 def promote_clinical_candidates(
     parent: Any,
     *,
-    page_index: int = 0,
-    page_size: int,
     source_key: str = "drugAndClinicalCandidates",
     target_key: str = "knownDrugs",
 ) -> Any:
     """Move clinical candidates to the legacy known-drugs shape.
 
-    Upstream returns every candidate, ordered by row hash, and accepts no
-    paging arguments, so rows are put in display order and the page is sliced
-    here. `count` stays the upstream total: overwriting it with the page length
-    makes a partial answer look complete.
+    Upstream orders and pages the rows, and `count` is its total.
     """
     if not isinstance(parent, dict):
         return parent
@@ -102,50 +97,9 @@ def promote_clinical_candidates(
     if isinstance(candidates, dict):
         rows = candidates.get("rows")
         if isinstance(rows, list):
-            candidates.setdefault("count", len(rows))
-            rows = sorted(rows, key=_clinical_display_order)
-            start = page_index * page_size
-            candidates["rows"] = [
-                normalize_clinical_candidate(row)
-                for row in rows[start : start + page_size]
-            ]
+            candidates["rows"] = [normalize_clinical_candidate(row) for row in rows]
         parent[target_key] = candidates
     return parent
-
-
-# Display order only; the legacy `phase` (clinical_stage_to_phase) is unchanged.
-# WITHDRAWAL only follows an approval, so it ranks with APPROVAL.
-_DISPLAY_STAGE_RANK = {
-    "APPROVAL": 8,
-    "PHASE_4": 8,
-    "WITHDRAWAL": 8,
-    "PREAPPROVAL": 7,
-    "PHASE_3": 6,
-    "PHASE_2_3": 4,
-    "PHASE_2": 4,
-    "PHASE_1_2": 2,
-    "PHASE_1": 2,
-    "EARLY_PHASE_1": 1,
-}
-
-
-def _clinical_display_order(row: Any) -> tuple[int, int, str]:
-    """Sort key: most advanced stage, then most clinical reports, then row id.
-
-    A display heuristic, not an evidence ranking.
-    """
-    row = row if isinstance(row, dict) else {}
-    stage = row.get("maxClinicalStage")
-    rank = _DISPLAY_STAGE_RANK.get(stage.upper() if isinstance(stage, str) else "", 0)
-    return (-rank, -len(row.get("clinicalReports") or []), row.get("id") or "")
-
-
-def page_list(items: Any, page_index: int, page_size: int) -> Any:
-    """Return a page from list-like API fields; leave non-lists untouched."""
-    if not isinstance(items, list):
-        return items
-    start = page_index * page_size
-    return items[start : start + page_size]
 
 
 def build_literature_variables(
@@ -157,7 +111,8 @@ def build_literature_variables(
     start_month: Optional[int] = None,
     end_year: Optional[int] = None,
     end_month: Optional[int] = None,
-    cursor: Optional[str] = None,
+    page_index: int = 0,
+    page_size: int = 25,
 ) -> Dict[str, Any]:
     """Build optional variables for literature occurrence queries."""
     return filter_none_values(
@@ -168,7 +123,8 @@ def build_literature_variables(
             "startMonth": start_month,
             "endYear": end_year,
             "endMonth": end_month,
-            "cursor": cursor,
+            "pageIndex": page_index,
+            "pageSize": page_size,
         }
     )
 
@@ -225,24 +181,28 @@ def add_legacy_drug_fields(drug: Any) -> Any:
         return drug
 
     stage = drug.get("maximumClinicalStage")
-    phase = clinical_stage_to_phase(stage)
-    drug.setdefault("maximumClinicalTrialPhase", phase)
-    drug.setdefault("isApproved", stage == "APPROVAL" or phase >= 4)
+    drug.setdefault("maximumClinicalTrialPhase", clinical_stage_to_phase(stage))
+    # A Phase 4 trial is not an approval: upstream reports approval as its own stage.
+    drug.setdefault("isApproved", stage == "APPROVAL")
 
-    # Only a list is evidence. Absent means the query never selected the field
-    # and null means upstream had nothing to say; neither justifies `False`.
+    # Only a page of rows is evidence. Absent means the query never selected
+    # the field and null means upstream had nothing to say; neither justifies
+    # `False`. Nor does a partial page: it can show a warning, not rule one out.
     warnings = drug.get("drugWarnings")
-    if isinstance(warnings, list):
+    rows = warnings.get("rows") if isinstance(warnings, dict) else None
+    if isinstance(rows, list):
         warning_text = " ".join(
             " ".join(str(item.get(key, "")) for key in ("warningType", "toxicityClass"))
-            for item in warnings
+            for item in rows
             if isinstance(item, dict)
         ).lower()
-        drug.setdefault("hasBeenWithdrawn", "withdraw" in warning_text)
-        drug.setdefault(
-            "blackBoxWarning",
-            "black box" in warning_text or "blackbox" in warning_text,
-        )
+        complete = warnings.get("count", len(rows)) <= len(rows)
+        for field, found in (
+            ("hasBeenWithdrawn", "withdraw" in warning_text),
+            ("blackBoxWarning", "black box" in warning_text or "blackbox" in warning_text),
+        ):
+            if found or complete:
+                drug.setdefault(field, found)
 
     return drug
 

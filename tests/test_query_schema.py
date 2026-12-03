@@ -69,14 +69,14 @@ async def _refresh_snapshot() -> None:
         schema = build_client_schema(await client._query(INTROSPECTION))
         meta = (
             await client._query(
-                "query { meta { apiVersion { x y z } dataVersion { year month } } }"
+                "query { meta { apiVersion { year month revision } dataVersion { year month } } }"
             )
         )["meta"]
     finally:
         await client.close()
     api, data = meta["apiVersion"], meta["dataVersion"]
     SNAPSHOT.write_text(
-        f"# Open Targets Platform API {api['x']}.{api['y']}.{api['z']}, "
+        f"# Open Targets Platform API {api['year']}.{api['month']}.{api['revision']}, "
         f"data {data['year']}.{data['month']}\n{print_schema(schema)}\n"
     )
 

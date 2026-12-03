@@ -3,7 +3,6 @@
 Defines API methods and MCP tools related to target safety and tractability.
 """
 from typing import Any, Dict
-from ...exceptions import ValidationError
 from ...queries import OpenTargetsClient
 
 class TargetSafetyApi:
@@ -150,21 +149,6 @@ class TargetSafetyApi:
         }
         """
         return await client._query(graphql_query, {"ensemblId": ensembl_id})
-
-    async def get_target_tep(self, client: OpenTargetsClient, ensembl_id: str) -> Dict[str, Any]:
-        """Always raises: Target Enabling Package (TEP) data was removed from the Open Targets API (absent in API 26.9) and has no replacement.
-
-        **Parameters**
-        - `client` (`OpenTargetsClient`): GraphQL client (not used).
-        - `ensembl_id` (`str`): Target identifier (not used).
-
-        **Errors**
-        - `ValidationError` on every call, without sending a request.
-        """
-        raise ValidationError(
-            "Target Enabling Package (TEP) data was removed from the Open "
-            "Targets API (absent in API 26.9); there is no replacement."
-        )
 
     async def get_target_prioritization(self, client: OpenTargetsClient, ensembl_id: str) -> Dict[str, Any]:
         """Return target prioritisation scores compiled across data sources.
