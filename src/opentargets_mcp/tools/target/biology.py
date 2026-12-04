@@ -2,9 +2,70 @@
 """
 Defines API methods and MCP tools related to a target's biology.
 """
+import statistics
 from typing import Any, Dict, List, Optional
+from ...exceptions import ValidationError
 from ...queries import OpenTargetsClient
 from ...utils import select_fields
+
+# Chronos gene effect: 0 means not essential, -1 is the median of pan-essential genes.
+PAN_ESSENTIAL_GENE_EFFECT = -1
+
+
+def _tissue_keys(row: Dict[str, Any]) -> set[str]:
+    return {str(row[key]).casefold() for key in ("tissueId", "tissueName") if row.get(key)}
+
+
+def _summarise_depmap(
+    essentiality: Dict[str, Any],
+    tissues: Optional[List[str]],
+    include_screens: bool,
+) -> None:
+    """Add per-tissue gene-effect statistics in place, dropping screens unless asked for."""
+    rows = [row for row in essentiality.get("rows") or [] if isinstance(row, dict)]
+    if tissues:
+        wanted = {tissue.casefold() for tissue in tissues}
+        known = set().union(*(_tissue_keys(row) for row in rows))
+        unknown = [tissue for tissue in tissues if tissue.casefold() not in known]
+        if unknown:
+            # A tissue without a name is listed by its ID, so every entry can be passed back.
+            available = sorted(
+                str(row.get("tissueName") or row.get("tissueId"))
+                for row in rows
+                if _tissue_keys(row)
+            )
+            if available:
+                detail = f"This target has screens in: {', '.join(available)}"
+            elif rows:
+                detail = "This target's screens have no tissue label; omit `tissues` to retrieve them."
+            else:
+                detail = "This target has no DepMap screens."
+            raise ValidationError(f"Unknown tissue: {', '.join(unknown)}. {detail}")
+        rows = [row for row in rows if _tissue_keys(row) & wanted]
+
+    for row in rows:
+        screens = row.get("screens") or []
+        effects = sorted(
+            screen["geneEffect"]
+            for screen in screens
+            if isinstance(screen, dict) and screen.get("geneEffect") is not None
+        )
+        row["screenCount"] = len(screens)
+        # The statistics below describe only the screens that have a score.
+        row["scoredScreenCount"] = len(effects)
+        row["screensAtOrBelowMinus1"] = sum(
+            1 for effect in effects if effect <= PAN_ESSENTIAL_GENE_EFFECT
+        )
+        row["minGeneEffect"] = round(effects[0], 3) if effects else None
+        row["medianGeneEffect"] = round(statistics.median(effects), 3) if effects else None
+        row["maxGeneEffect"] = round(effects[-1], 3) if effects else None
+        if not include_screens:
+            row.pop("screens", None)
+
+    essentiality["rows"] = rows
+    for total in ("screenCount", "scoredScreenCount", "screensAtOrBelowMinus1"):
+        essentiality[total] = sum(row[total] for row in rows)
+
 
 class TargetBiologyApi:
     """
@@ -415,38 +476,44 @@ class TargetBiologyApi:
         return await client._query(graphql_query, {"ensemblId": ensembl_id})
 
     async def get_target_depmap_essentiality(
-        self, client: OpenTargetsClient, ensembl_id: str
+        self,
+        client: OpenTargetsClient,
+        ensembl_id: str,
+        tissues: Optional[List[str]] = None,
+        include_screens: bool = False,
     ) -> Dict[str, Any]:
-        """Fetch DepMap CRISPR essentiality scores across cell lines.
-
-        **When to use**
-        - Evaluate whether a target is essential across cancer cell lines
-        - Provide gene effect scores with lineage context in dialogue
-        - Combine essentiality findings with other viability metrics
-
-        **When not to use**
-        - Looking for genetic constraint metrics (use `get_target_genetic_constraint`)
-        - Exploring interaction partners (use `get_target_interactions`)
+        """Summarise DepMap CRISPR gene-effect scores for a target, one row per tissue: how many cell lines were screened, how many of those have a score, how many score at or below -1 (the median for pan-essential genes; 0 means no effect) and the min, median and max. Pass `include_screens=True`, ideally with `tissues`, for the individual cell-line screens; every tissue at once exceeds 300 KB.
 
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `ensembl_id` (`str`): Target identifier.
+        - `tissues` (`Optional[List[str]]`): Tissue names or IDs to keep, as returned in `tissueName`/`tissueId`; all tissues by default.
+        - `include_screens` (`bool`): Also return each tissue's cell-line screens (default False).
 
         **Returns**
-        - `Dict[str, Any]`: `{"target": {"id": str, "approvedSymbol": str, "isEssential": bool, "depMapEssentiality": {"count": int, "rows": [{"tissueId": str, "screens": [{"depmapId": str, "cellLineName": str, "geneEffect": float, ...}, ...]}, ...]}}}`, one row per tissue.
+        - `Dict[str, Any]`: `{"target": {"id": str, "approvedSymbol": str, "isEssential": bool, "depMapEssentiality": {"count": int, "screenCount": int, "scoredScreenCount": int, "screensAtOrBelowMinus1": int, "rows": [{"tissueId": str, "tissueName": str, "screenCount": int, "scoredScreenCount": int, "screensAtOrBelowMinus1": int, "minGeneEffect": float, "medianGeneEffect": float, "maxGeneEffect": float}, ...]}}}`.
+          `count` is the number of tissues with screens, whatever `tissues` keeps; the three totals cover the rows returned.
+          `screensAtOrBelowMinus1` and the statistics are taken over the `scoredScreenCount` screens that have a gene effect, not all of `screenCount`.
+          Statistics are rounded to 3 decimals and are `null` for a tissue with no gene-effect values.
+          With `include_screens=True` each row also has `screens`: `[{"depmapId": str, "cellLineName": str, "geneEffect": float, "expression": float, "mutation": str, ...}]`.
 
         **Errors**
+        - `ValidationError` for a tissue the target has no screens in, listing the available tissues.
         - GraphQL/network exceptions propagate.
 
         **Example**
         ```python
         biology_api = TargetBiologyApi()
         depmap = await biology_api.get_target_depmap_essentiality(client, "ENSG00000157764")
-        print(depmap["target"]["depMapEssentiality"]["rows"][0]["tissueName"])
+        print(depmap["target"]["depMapEssentiality"]["rows"][0]["medianGeneEffect"])
+        lung = await biology_api.get_target_depmap_essentiality(
+            client, "ENSG00000157764", tissues=["lung"], include_screens=True
+        )
+        print(lung["target"]["depMapEssentiality"]["rows"][0]["screens"][0]["cellLineName"])
         ```
         """
         graphql_query = """
-        query TargetDepMapEssentiality($ensemblId: String!) {
+        query TargetDepMapEssentiality($ensemblId: String!, $includeScreens: Boolean!) {
             target(ensemblId: $ensemblId) {
                 id
                 approvedSymbol
@@ -457,20 +524,26 @@ class TargetBiologyApi:
                         tissueId
                         tissueName
                         screens {
-                            depmapId
-                            cellLineName
-                            diseaseCellLineId
-                            diseaseFromSource
                             geneEffect
-                            expression
-                            mutation
+                            depmapId @include(if: $includeScreens)
+                            cellLineName @include(if: $includeScreens)
+                            diseaseCellLineId @include(if: $includeScreens)
+                            diseaseFromSource @include(if: $includeScreens)
+                            expression @include(if: $includeScreens)
+                            mutation @include(if: $includeScreens)
                         }
                     }
                 }
             }
         }
         """
-        return await client._query(graphql_query, {"ensemblId": ensembl_id})
+        result = await client._query(
+            graphql_query, {"ensemblId": ensembl_id, "includeScreens": include_screens}
+        )
+        essentiality = (result.get("target") or {}).get("depMapEssentiality")
+        if isinstance(essentiality, dict):
+            _summarise_depmap(essentiality, tissues, include_screens)
+        return result
 
     async def get_target_interactions(
         self,

@@ -155,6 +155,21 @@ uv run pytest -m live         # calls the Open Targets API
 
 Example scripts are in [`examples/`](https://github.com/nickzren/opentargets-mcp/tree/main/examples).
 
+## Upgrading to 0.9
+
+- **DepMap essentiality**: `get_target_depmap_essentiality` now returns a summary, one row per tissue: the number of cell lines screened, how many of those have a score, how many score at or below -1, and the min, median and max gene effect. The full response was about 327 KB for any gene, too large for an agent to read. To get the individual cell-line screens, pass `include_screens=True`, ideally with `tissues`:
+
+  ```python
+  # 0.8: every screen in every tissue
+  await api.get_target_depmap_essentiality(client, "ENSG00000157764")
+  # 0.9: the same rows, each with its `screens`
+  await api.get_target_depmap_essentiality(client, "ENSG00000157764", include_screens=True)
+  # 0.9: one tissue's screens
+  await api.get_target_depmap_essentiality(
+      client, "ENSG00000157764", tissues=["skin of body"], include_screens=True
+  )
+  ```
+
 ## Upgrading to 0.8
 
 0.8 moves to the GraphQL API that Open Targets introduced with the 26.12 release; the previous API is switched off on 1 February 2027. If you set `OPEN_TARGETS_API_URL` to the old `/api/v4/graphql` address, remove it.

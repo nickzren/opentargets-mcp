@@ -170,6 +170,9 @@ _PARAM_DESCRIPTIONS = {
     "IDs change between Open Targets releases.",
     "category_id": 'Facet category from `categories[].name`, e.g. "GO:BP" or "Reactome".',
     "source_database": "Interaction source: intact, reactome, signor or string.",
+    "tissues": 'Tissue names or IDs to keep, e.g. ["lung", "breast"]; all tissues by default.',
+    "include_screens": "Also return each tissue's individual cell-line screens; large, so "
+    "combine with `tissues`.",
     "type_names": 'Schema types to define in full, e.g. ["Target", "Page"]; omit for the '
     "root Query type and the list of type names.",
 }
