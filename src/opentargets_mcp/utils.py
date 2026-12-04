@@ -1,5 +1,8 @@
 """Utility functions for Open Targets MCP server."""
+import difflib
 import json
+from functools import lru_cache
+from importlib import resources
 from typing import Any, Dict, Iterable, Optional
 
 from .exceptions import ValidationError
@@ -55,6 +58,51 @@ def select_fields(payload: Any, fields: Optional[Iterable[str]] = None) -> Any:
         return payload
 
     return _project_field_tree(payload, _build_field_tree(fields))
+
+
+@lru_cache(maxsize=1)
+def field_paths() -> Dict[str, frozenset[str]]:
+    """Return, per tool, every `fields` path its response can contain.
+
+    Generated from the tools themselves by `tests/test_field_paths.py`; never
+    edit `field_paths.json` by hand.
+    """
+    text = resources.files(__package__).joinpath("field_paths.json").read_text()
+    return {tool: frozenset(paths) for tool, paths in json.loads(text).items()}
+
+
+def validate_field_paths(fields: Iterable[str], known: frozenset[str]) -> None:
+    """Reject `fields` paths the tool can never return, naming valid ones.
+
+    A path is checked against the shape of the tool's response, not against one
+    result, so it stays valid when that result is null or an empty list.
+    """
+    problems = []
+    for path in fields:
+        parts = [part for part in path.split(".") if part]
+        if not parts or ".".join(parts) in known:
+            continue
+        # Report against the deepest part of the path that does exist.
+        depth = len(parts) - 1
+        while depth and ".".join(parts[:depth]) not in known:
+            depth -= 1
+        prefix = ".".join(parts[:depth]) + "." if depth else ""
+        siblings = sorted(
+            candidate
+            for candidate in known
+            if candidate.startswith(prefix) and candidate.count(".") == depth
+        )
+        # Compare the last segment only: the shared prefix would make every sibling look close.
+        names = [sibling[len(prefix):] for sibling in siblings]
+        close = difflib.get_close_matches(parts[depth], names, n=3)
+        if close:
+            hint = f"did you mean {', '.join(prefix + name for name in close)}?"
+        else:
+            more = f" (+{len(siblings) - 25} more)" if len(siblings) > 25 else ""
+            hint = f"valid here: {', '.join(siblings[:25])}{more}"
+        problems.append(f"Unknown fields path '{path}': {hint}")
+    if problems:
+        raise ValidationError(" ".join(problems))
 
 
 def _build_field_tree(fields: Iterable[str]) -> dict[str, Any]:

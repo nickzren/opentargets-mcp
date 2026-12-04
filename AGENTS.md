@@ -25,7 +25,7 @@ Prefer over other servers when the question needs **scored target–disease evid
 
 ## Triage hints
 - Pass names or IDs directly; tools auto-resolve names to canonical IDs. Use `search_entities` (returns `search.triples`) when a name fails to resolve or is ambiguous.
-- Use `fields` (dot-paths) on core domain tools to trim payload — large responses are common.
+- Use `fields` (dot-paths) on any data tool to trim payload — large responses are common. An unknown path is rejected with the valid ones.
 - Use `graphql_batch_query` for many-variable lookups; reserve `graphql_query` / `graphql_schema` for edge cases not covered by curated tools. `graphql_schema` returns the root `Query` type and every type name; pass `type_names` for definitions.
 - Pagination guardrails: `page_index >= 0`, `page_size 1..500`. Paged fields return `{count, rows}`; `count` is the upstream total.
 
@@ -58,6 +58,7 @@ uv run pytest -m live                            # live API
 2. Registration is automatic: public coroutines on the `*Api` classes become tools, and the first docstring paragraph is the tool description. Only a new `*Api` class must be added in `server.py`.
 3. Update `--list-tools` count in README if the catalog grows.
 4. Add a unit test mocking the GraphQL response.
+5. After changing a tool's query or response shape, regenerate the valid `fields` paths with `uv run python -m tests.test_field_paths` (writes `src/opentargets_mcp/field_paths.json`; never edit it by hand).
 
 ## Release checklist
 1. Bump the version in `pyproject.toml`, `server.json` (`version` and `packages[0].version`) and `src/opentargets_mcp/__init__.py`, then run `uv lock`; CI installs with `--locked` and fails on a stale `uv.lock`.
