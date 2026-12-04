@@ -160,7 +160,24 @@ def _extract_tool_description(method: Callable[..., Any]) -> str | None:
 # Argument descriptions for names that are ambiguous on their own. Only names
 # that mean the same thing in every tool belong here.
 _PARAM_DESCRIPTIONS = {
+    "ensembl_id": "Ensembl gene ID (ENSG00000157764), gene symbol or gene name.",
+    "ensembl_ids": "Ensembl gene IDs, gene symbols or gene names.",
+    "chembl_id": "ChEMBL ID (CHEMBL1229517) or drug name.",
+    "chembl_ids": "ChEMBL IDs or drug names.",
     "efo_id": "MONDO/EFO/HP/Orphanet/DOID ID (MONDO_0005148 or MONDO:0005148) or disease name.",
+    "efo_ids": "MONDO/EFO/HP/Orphanet/DOID IDs or disease names.",
+    "disease_ids": "MONDO/EFO/HP/Orphanet/DOID IDs or disease names.",
+    "study_id": "Study ID such as GCST90002357, from get_studies_by_disease or credible-set results.",
+    "page_index": "Zero-based page of results.",
+    "page_size": "Rows per page, 1 to 500.",
+    "size": "Maximum rows to return, 1 to 500.",
+    "threshold": "Minimum similarity score, 0 to 1.",
+    "start_year": "Earliest publication year to include.",
+    "start_month": "Earliest publication month (1 to 12) in start_year.",
+    "end_year": "Latest publication year to include.",
+    "end_month": "Latest publication month (1 to 12) in end_year.",
+    "operation_name": "Operation to run when the document defines several.",
+    "max_concurrency": "Maximum upstream requests in flight at once, 1 to 20.",
     "variant_id": "Variant ID like 1_154453788_C_T, an rsID, or chr-prefixed, colon or hyphen notation.",
     "variant_ids": "One variant: an ID like 1_154453788_C_T, an rsID, or chr-prefixed, colon or "
     "hyphen notation.",
@@ -187,6 +204,25 @@ _PARAM_DESCRIPTIONS = {
 }
 # Tool-specific wording where a shared name does not apply.
 _PARAM_DESCRIPTION_OVERRIDES = {
+    ("get_studies_by_disease", "study_id"): "Keep only this study.",
+    ("get_similar_targets", "entity_id"): "Reference target: Ensembl gene ID, gene symbol or gene name.",
+    ("get_target_interactions", "score_threshold"): "Minimum interaction score, 0 to 1.",
+    ("search_entities", "query_string"): 'Free-text search term, e.g. "BRAF" or "melanoma".',
+    ("search_facets", "query_string"): "Free-text term to facet on; all records when omitted.",
+    ("search_suggestions", "query_prefix"): "Start of a name, at least three characters.",
+    ("search_suggestions", "max_suggestions"): "Maximum suggestions to return.",
+    ("map_ids", "query_terms"): 'Names, symbols or IDs to map, e.g. ["BRAF", "melanoma", "rs7412"].',
+    ("graphql_query", "query_string"): "GraphQL query document; mutations are rejected.",
+    ("graphql_query", "variables"): "Variables for the query document.",
+    ("graphql_batch_query", "query_string"): "GraphQL query document, run once per entry of variables_list.",
+    ("graphql_batch_query", "variables_list"): "One variables object per execution, at most 500.",
+    ("graphql_batch_query", "key_field"): "Variable whose value labels each result, e.g. the ID variable.",
+    ("get_drug_repurposing_candidates", "min_association_score"): "Minimum disease-target association score for a target to be considered, 0 to 1.",
+    ("get_drug_repurposing_candidates", "max_targets"): "Maximum associated targets to evaluate, 1 to 200.",
+    ("get_drug_repurposing_candidates", "min_clinical_phase"): "Minimum clinical phase (0 to 4) for a drug-target row to count.",
+    ("get_drug_repurposing_candidates", "approved_only"): "Keep only approved drugs.",
+    ("get_drug_repurposing_candidates", "max_drugs_per_target"): "Maximum known-drug rows to read per target, 1 to 100.",
+    ("get_drug_repurposing_candidates", "max_candidates"): "Maximum drug candidates to return, 1 to 200.",
     ("search_facets", "entity_names"): 'Entity types to include: "target" and/or "disease".',
     ("get_target_pathways_and_go_terms", "page_index"): "Zero-based page of GO terms and of "
     "pathways; only with compact=true.",
