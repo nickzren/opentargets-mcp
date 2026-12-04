@@ -19,8 +19,9 @@ class DrugIdentityApi:
         client: OpenTargetsClient,
         chembl_id: str,
         fields: Optional[List[str]] = None,
+        compact: bool = False,
     ) -> Dict[str, Any]:
-        """Fetch identity, indication, and mechanism data for a drug. Indication rows carry `clinicalReportCount`, which counts report records, not unique trials; use `graphql_query` for full reports.
+        """Fetch identity, indication, and mechanism data for a drug. Indication rows carry `clinicalReportCount`, which counts report records, not unique trials; use `graphql_query` for full reports. A widely tested drug has hundreds of indications (over 70 KB); pass `compact=True` for the 10 most advanced with the total, without synonyms and trade names.
 
         **When to use**
         - Verify that a ChEMBL ID aligns with the intended compound
@@ -35,6 +36,7 @@ class DrugIdentityApi:
         - `client` (`OpenTargetsClient`): GraphQL client session.
         - `chembl_id` (`str`): Identifier such as `"CHEMBL1862"`.
         - `fields` (`Optional[List[str]]`): Optional dot-paths to filter the response payload.
+        - `compact` (`bool`): Return 10 indications instead of up to 500, and omit `synonyms` and `tradeNames` (default False).
 
         **Returns**
         - `Dict[str, Any]`: `{ "drug": {"id": str, "name": str, "drugType": str, "isApproved": bool, "drugWarnings": {"count": int, "rows": [...]}, "mechanismsOfAction": {...}, "indications": {...}, "linkedTargets": {...}, ...} }`.
@@ -55,12 +57,12 @@ class DrugIdentityApi:
         ```
         """
         graphql_query = """
-        query DrugInfo($chemblId: String!) {
+        query DrugInfo($chemblId: String!, $indicationSize: Int!, $full: Boolean!) {
             drug(chemblId: $chemblId) {
                 id
                 name
-                synonyms { label source }
-                tradeNames { label source }
+                synonyms @include(if: $full) { label source }
+                tradeNames @include(if: $full) { label source }
                 drugType
                 description
                 maximumClinicalStage
@@ -90,7 +92,7 @@ class DrugIdentityApi:
                        }
                     }
                 }
-                indications(page: {index: 0, size: 500}) {
+                indications(page: {index: 0, size: $indicationSize}) {
                     rows {
                         disease {
                             id
@@ -105,7 +107,14 @@ class DrugIdentityApi:
             }
         }
         """
-        result = await client._query(graphql_query, {"chemblId": chembl_id})
+        result = await client._query(
+            graphql_query,
+            {
+                "chemblId": chembl_id,
+                "indicationSize": 10 if compact else 500,
+                "full": not compact,
+            },
+        )
         drug = result.get("drug")
         if isinstance(drug, dict):
             add_legacy_drug_fields(drug)

@@ -76,9 +76,10 @@ class TargetAssociationsApi:
         ensembl_id: str,
         fields: Optional[List[str]] = None,
         page_index: int = 0,
-        page_size: int = 10
+        page_size: int = 10,
+        compact: bool = False,
     ) -> Dict[str, Any]:
-        """Return compounds with known activity on the target, ordered by clinical stage, then clinical report count (a display heuristic, not an evidence ranking). `clinicalReportCount` counts report records, not unique trials; use `graphql_query` for full reports.
+        """Return compounds with known activity on the target, ordered by clinical stage, then clinical report count (a display heuristic, not an evidence ranking). `clinicalReportCount` counts report records, not unique trials; use `graphql_query` for full reports. Each row lists every disease the drug is tested in, so one page can exceed 80 KB; pass `compact=True` for a `diseaseCount` instead.
 
         **When to use**
         - Inventory approved or investigational drugs acting on a gene
@@ -95,6 +96,7 @@ class TargetAssociationsApi:
         - `fields` (`Optional[List[str]]`): Optional dot-paths to filter the response payload.
         - `page_index` (`int`): Zero-based page (default 0).
         - `page_size` (`int`): Rows per page (default 10).
+        - `compact` (`bool`): Replace each row's `diseases` list with `diseaseCount` and omit `disease` and the drug `description` (default False).
 
         **Returns**
         - `Dict[str, Any]` (`count` is the upstream total, which may exceed `len(rows)`): `{"target": {"knownDrugs": {"count": int, "rows": [{"drug": {...}, "maxClinicalStage": str, "diseases": [...], "clinicalReportCount": int, "phase": int, "status": str, "disease": {...}}, ...]}}}`.
@@ -117,7 +119,7 @@ class TargetAssociationsApi:
         ```
         """
         graphql_query = """
-        query TargetKnownDrugs($ensemblId: String!, $pageIndex: Int!, $pageSize: Int!) {
+        query TargetKnownDrugs($ensemblId: String!, $pageIndex: Int!, $pageSize: Int!, $full: Boolean!) {
             target(ensemblId: $ensemblId) {
                 drugAndClinicalCandidates(page: {index: $pageIndex, size: $pageSize}) {
                     count
@@ -129,7 +131,7 @@ class TargetAssociationsApi:
                             name
                             drugType
                             maximumClinicalStage
-                            description
+                            description @include(if: $full)
                             drugWarnings(page: {index: 0, size: 20}) {
                                 count
                                 rows {
@@ -139,10 +141,10 @@ class TargetAssociationsApi:
                             }
                         }
                         diseases {
-                            diseaseFromSource
+                            diseaseFromSource @include(if: $full)
                             disease {
                                 id
-                                name
+                                name @include(if: $full)
                             }
                         }
                         clinicalReports {
@@ -155,8 +157,19 @@ class TargetAssociationsApi:
         """
         result = await client._query(
             graphql_query,
-            {"ensemblId": ensembl_id, "pageIndex": page_index, "pageSize": page_size},
+            {
+                "ensemblId": ensembl_id,
+                "pageIndex": page_index,
+                "pageSize": page_size,
+                "full": not compact,
+            },
         )
+        if compact:
+            candidates = (result.get("target") or {}).get("drugAndClinicalCandidates") or {}
+            for row in candidates.get("rows") or []:
+                diseases = row.pop("diseases", None)
+                if isinstance(diseases, list):
+                    row["diseaseCount"] = len(diseases)
         promote_clinical_candidates(result.get("target"))
         return select_fields(result, fields)
 

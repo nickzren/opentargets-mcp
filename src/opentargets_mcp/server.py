@@ -170,6 +170,8 @@ _PARAM_DESCRIPTIONS = {
     "IDs change between Open Targets releases.",
     "category_id": 'Facet category from `categories[].name`, e.g. "GO:BP" or "Reactome".',
     "source_database": "Interaction source: intact, reactome, signor or string.",
+    "compact": "Return a smaller response: totals, with a count or one page in place of each "
+    "long nested list.",
     "tissues": 'Tissue names or IDs to keep, e.g. ["lung", "breast"]; all tissues by default.',
     "include_screens": "Also return each tissue's individual cell-line screens; large, so "
     "combine with `tissues`.",
@@ -179,6 +181,10 @@ _PARAM_DESCRIPTIONS = {
 # Tool-specific wording where a shared name does not apply.
 _PARAM_DESCRIPTION_OVERRIDES = {
     ("search_facets", "entity_names"): 'Entity types to include: "target" and/or "disease".',
+    ("get_target_pathways_and_go_terms", "page_index"): "Zero-based page of GO terms and of "
+    "pathways; only with compact=true.",
+    ("get_target_pathways_and_go_terms", "page_size"): "Rows per page of GO terms and of "
+    "pathways; only with compact=true.",
     ("get_credible_sets", "study_ids"): "One study ID whose credible sets to list.",
 }
 
