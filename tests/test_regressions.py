@@ -1,4 +1,3 @@
-import pathlib
 import re
 
 import aiohttp
@@ -18,6 +17,7 @@ from opentargets_mcp.tools.study import StudyApi
 from opentargets_mcp.tools.target import TargetApi
 from opentargets_mcp.tools.variant import VariantApi
 import opentargets_mcp.tools.graphql as graphql_module
+from .conftest import REPO_ROOT
 from opentargets_mcp.utils import (
     flatten_mechanism_targets,
     promote_clinical_candidates,
@@ -473,9 +473,7 @@ def test_promote_clinical_candidates_preserves_legacy_known_drugs_shape():
 
 def test_subcellular_locations_query_selects_target_modifier():
     """Without targetModifier, isoform-specific locations read as whole-protein."""
-    source = pathlib.Path(
-        "src/opentargets_mcp/tools/target/biology.py"
-    ).read_text()
+    source = (REPO_ROOT / "src/opentargets_mcp/tools/target/biology.py").read_text()
     body = source.split("query TargetSubcellularLocations", 1)[1].split('"""', 1)[0]
     assert "targetModifier" in body
 
@@ -817,11 +815,11 @@ def test_declared_versions_stay_in_sync():
 
     from opentargets_mcp import __version__
 
-    pyproject = pathlib.Path("pyproject.toml").read_text()
+    pyproject = (REPO_ROOT / "pyproject.toml").read_text()
     declared = re.search(r'^version = "([^"]+)"', pyproject, re.MULTILINE).group(1)
     assert declared == __version__
 
-    server = json.loads(pathlib.Path("server.json").read_text())
+    server = json.loads((REPO_ROOT / "server.json").read_text())
     assert server["version"] == __version__
     for package in server["packages"]:
         assert package["version"] == __version__

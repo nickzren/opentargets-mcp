@@ -7,13 +7,14 @@ count, or a moved first-failure timestamp.
 """
 
 import json
-import pathlib
 from datetime import datetime, timezone
 
 import pytest
 
 from monitoring import canary, cli
 from monitoring.model import Action, ActionKind, CheckResult, Status
+
+from .conftest import REPO_ROOT
 
 NOW = datetime(2026, 9, 21, 12, 0, tzinfo=timezone.utc)
 
@@ -335,7 +336,7 @@ def test_canary_bypasses_normal_reconciliation(monkeypatch):
 
 
 def test_workflow_defaults_canary_to_false():
-    workflow = pathlib.Path(".github/workflows/monitor.yml").read_text()
+    workflow = (REPO_ROOT / ".github/workflows/monitor.yml").read_text()
     assert "canary:" in workflow
     assert "default: false" in workflow
 

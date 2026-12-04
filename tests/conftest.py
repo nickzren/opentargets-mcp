@@ -1,6 +1,10 @@
 # tests/conftest.py
+import pathlib
+
 import pytest
 from opentargets_mcp.queries import OpenTargetsClient
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 # Common test identifiers that can be used across different test files
 TEST_TARGET_ID_BRAF = "ENSG00000157764"  # BRAF

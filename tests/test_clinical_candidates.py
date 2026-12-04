@@ -20,6 +20,8 @@ from opentargets_mcp.tools.disease import DiseaseApi
 from opentargets_mcp.tools.target import TargetApi
 from opentargets_mcp.utils import add_legacy_drug_fields, promote_clinical_candidates
 
+from .conftest import REPO_ROOT
+
 BOXED = {"warningType": "Black Box Warning", "toxicityClass": "dermatological toxicity"}
 WITHDRAWN = {"warningType": "Withdrawn", "toxicityClass": "cardiotoxicity"}
 
@@ -102,9 +104,7 @@ def test_null_warnings_leave_flags_unknown():
     ],
 )
 def test_query_selects_drug_warnings(module_path, query_name):
-    import pathlib
-
-    source = pathlib.Path(module_path).read_text()
+    source = (REPO_ROOT / module_path).read_text()
     assert f"query {query_name}" in source, f"{query_name} not found in {module_path}"
     body = source.split(f"query {query_name}", 1)[1].split('"""', 1)[0]
     assert "drugWarnings" in body, (
