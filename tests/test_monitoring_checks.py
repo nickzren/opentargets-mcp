@@ -2,10 +2,13 @@
 
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
 from monitoring.checks import (
     EXPECTED_ASSERTIONS,
     REGISTRY_GRACE,
     Observation,
+    evaluate_data_release,
     evaluate_package_health,
     evaluate_registry_divergence,
 )
@@ -219,3 +222,85 @@ def test_absent_package_metadata_does_not_close_a_standing_issue():
         reminded=True,
     )
     assert decide(result, standing, now=NOW).kind is not ActionKind.CLOSE
+
+
+# ---------------------------------------------------------------------------
+# data-release: a new Open Targets release prompts the refresh steps
+# ---------------------------------------------------------------------------
+
+
+def test_data_release_passes_when_the_snapshot_is_current():
+    result = evaluate_data_release("26.12", "26.12")
+    assert result.condition == "data-release"
+    assert result.status is Status.PASS
+
+
+def test_data_release_fails_when_a_newer_release_is_live():
+    result = evaluate_data_release("27.03", "26.12")
+    assert result.status is Status.FAIL
+    assert "27.03" in result.summary and "26.12" in result.summary
+    assert "AGENTS.md" in result.detail
+
+
+@pytest.mark.parametrize(
+    "live, snapshot, expected",
+    [(None, "26.12", "live API"), ("27.03", None, "schema snapshot")],
+)
+def test_data_release_is_unknown_when_either_side_cannot_be_read(live, snapshot, expected):
+    """A failed lookup is not a new release; it must not open an issue."""
+    result = evaluate_data_release(live, snapshot)
+    assert result.status is Status.UNKNOWN
+    assert expected in result.detail
+
+    result = evaluate_data_release(live, snapshot, reason="lookup failed: timeout")
+    assert result.detail == "lookup failed: timeout"
+
+
+def test_snapshot_release_is_read_from_the_committed_schema_and_matches_the_sizes():
+    import json
+
+    from monitoring import cli
+
+    from .conftest import REPO_ROOT
+
+    release, reason = cli.read_snapshot_release()
+    assert reason is None
+    recorded = json.loads((REPO_ROOT / "tests/fixtures/response_sizes.json").read_text())
+    # Both files are refreshed for the same data release.
+    assert release == recorded["release"]
+
+
+def test_snapshot_release_reports_a_header_without_a_release(tmp_path, monkeypatch):
+    from monitoring import cli
+
+    snapshot = tmp_path / "schema.graphql"
+    snapshot.write_text("type Query { meta: String }\n")
+    monkeypatch.setattr(cli, "SCHEMA_SNAPSHOT", snapshot)
+    release, reason = cli.read_snapshot_release()
+    assert release is None and "names no data release" in reason
+
+    monkeypatch.setattr(cli, "SCHEMA_SNAPSHOT", tmp_path / "missing.graphql")
+    release, reason = cli.read_snapshot_release()
+    assert release is None and "unreadable" in reason
+
+
+def test_live_release_is_read_from_the_api_and_failures_carry_a_reason(monkeypatch):
+    import io
+
+    from monitoring import cli
+
+    monkeypatch.setattr(
+        cli.urllib.request,
+        "urlopen",
+        lambda request, timeout: io.BytesIO(
+            b'{"data": {"meta": {"dataVersion": {"year": "27", "month": "03"}}}}'
+        ),
+    )
+    assert cli.fetch_live_release() == ("27.03", None)
+
+    def unreachable(request, timeout):
+        raise OSError("network down")
+
+    monkeypatch.setattr(cli.urllib.request, "urlopen", unreachable)
+    release, reason = cli.fetch_live_release()
+    assert release is None and "OSError: network down" in reason

@@ -84,6 +84,8 @@ def test_successful_lookup_with_no_match_reports_no_error(monkeypatch):
 def test_main_skips_acting_when_bookkeeping_is_unreliable(monkeypatch, capsys):
     monkeypatch.setattr(cli, "fetch_pypi", lambda: ("0.6.0", NOW, None))
     monkeypatch.setattr(cli, "fetch_registry", lambda: ("0.2.0", "0.2.0", None))
+    monkeypatch.setattr(cli, "fetch_live_release", lambda: ("27.03", None))
+    monkeypatch.setattr(cli, "read_snapshot_release", lambda: ("26.12", None))
     monkeypatch.setattr(
         cli, "check_package_health", lambda *a, **k: failing()
     )
@@ -97,6 +99,11 @@ def test_main_skips_acting_when_bookkeeping_is_unreliable(monkeypatch, capsys):
 
     assert called == [], "must not act on unreliable bookkeeping"
     assert all(item["kind"] == "skipped" for item in payload["actions"])
+    assert [item["condition"] for item in payload["actions"]] == [
+        "registry-divergence",
+        "package-health",
+        "data-release",
+    ]
     assert code == 1, "an unreliable run must not report success"
 
 
