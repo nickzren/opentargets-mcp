@@ -25,7 +25,7 @@ Prefer over other servers when the question needs **scored target–disease evid
 
 ## Triage hints
 - Pass names or IDs directly; tools auto-resolve names to canonical IDs. Use `search_entities` (returns `search.triples`) when a name fails to resolve or is ambiguous.
-- Use `fields` (dot-paths) on any data tool to trim payload — large responses are common. An unknown path is rejected with the valid ones.
+- Use `fields` (dot-paths) on any data tool except `search_suggestions` to trim payload — large responses are common. An unknown path is rejected with the valid ones.
 - Use `graphql_batch_query` for many-variable lookups; reserve `graphql_query` / `graphql_schema` for edge cases not covered by curated tools. `graphql_schema` returns the root `Query` type and every type name; pass `type_names` for definitions.
 - Pagination guardrails: `page_index >= 0`, `page_size 1..500`. Paged fields return `{count, rows}`; `count` is the upstream total.
 
