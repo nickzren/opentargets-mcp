@@ -172,10 +172,6 @@ class GraphqlApi:
     ) -> Dict[str, Any]:
         """Execute one GraphQL query against many variable sets.
 
-        **When to use**
-        - You need to run the same query for many IDs in one tool call.
-        - You want an aggregated success/warning/error summary.
-
         **Parameters**
         - `query_string`: GraphQL query string.
         - `variables_list`: List of variable dictionaries, one per execution.

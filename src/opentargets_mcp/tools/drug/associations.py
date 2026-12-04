@@ -28,15 +28,6 @@ class DrugAssociationsApi:
     ) -> Dict[str, Any]:
         """List diseases connected to a drug across indications and mechanisms. `clinicalReportCount` counts report records, not unique trials; use `graphql_query` for full reports.
 
-        **When to use**
-        - Summarise a compound’s therapeutic footprint across disease areas
-        - Populate UI components with known disease indications for a drug
-        - Provide context before exploring disease-specific evidence
-
-        **When not to use**
-        - Retrieving detailed clinical trial evidence (use evidence tools)
-        - Discovering drugs for a disease (use disease association tools instead)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `chembl_id` (`str`): Drug identifier.
@@ -47,16 +38,6 @@ class DrugAssociationsApi:
         **Returns**
         - `Dict[str, Any]`: `{"drug": {"id": str, "name": str, "linkedDiseases": {"count": int, "rows": [{"id": str, "name": str, "therapeuticAreas": [...], "maxClinicalStage": str, "clinicalReportCount": int}, ...]}}}`.
           `count` is the upstream total, not the page length. Use `graphql_query` for full clinical reports.
-
-        **Errors**
-        - GraphQL and network failures are surfaced via the client.
-
-        **Example**
-        ```python
-        drug_api = DrugAssociationsApi()
-        diseases = await drug_api.get_drug_linked_diseases(client, "CHEMBL1862")
-        print([row["name"] for row in diseases["drug"]["linkedDiseases"]["rows"]])
-        ```
         """
         graphql_query = """
         query DrugLinkedDiseases($chemblId: String!, $pageIndex: Int!, $pageSize: Int!) {
@@ -115,15 +96,6 @@ class DrugAssociationsApi:
     ) -> Dict[str, Any]:
         """Return targets linked to a drug via mechanism-of-action data. `linkedTargets` is `null` when Open Targets records no mechanism for the drug.
 
-        **When to use**
-        - Explore which proteins a therapeutic acts upon
-        - Prepare target-centric queries (e.g., fetch safety profiles for affected targets)
-        - Support mechanism panels or summaries in conversational agents
-
-        **When not to use**
-        - Identifying drugs that modulate a specific target (use target association tools)
-        - Investigating safety events (use drug safety APIs)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `chembl_id` (`str`): Drug identifier.
@@ -132,16 +104,6 @@ class DrugAssociationsApi:
         **Returns**
         - `Dict[str, Any]`: `{"drug": {"id": str, "name": str, "linkedTargets": {"count": int, "rows": [{"id": str, "approvedSymbol": str, "approvedName": str, "biotype": str, "proteinIds": [...], "mechanismOfAction": str, "actionType": str, "curation": str}, ...]}}}`.
           `curation` is `manual` (ChEMBL) or `electronic` (inferred upstream from trials and literature).
-
-        **Errors**
-        - Propagates GraphQL/network exceptions.
-
-        **Example**
-        ```python
-        drug_api = DrugAssociationsApi()
-        targets = await drug_api.get_drug_linked_targets(client, "CHEMBL1862")
-        print([row["approvedSymbol"] for row in targets["drug"]["linkedTargets"]["rows"]])
-        ```
         """
         graphql_query = """
         query DrugLinkedTargets($chemblId: String!) {
@@ -189,15 +151,6 @@ class DrugAssociationsApi:
         page_size: int = 25,
     ) -> Dict[str, Any]:
         """Return literature co-occurrence records mentioning a drug.
-
-        **When to use**
-        - Find publications discussing a specific drug
-        - Filter by co-mentioned entities (e.g., drug + disease)
-        - Provide publication timelines
-
-        **When not to use**
-        - Getting drug mechanisms (use `get_drug_info`)
-        - Finding linked diseases (use `get_drug_linked_diseases`)
 
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
@@ -269,15 +222,6 @@ class DrugAssociationsApi:
         additional_entity_ids: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
         """Find semantically similar drugs based on PubMed embeddings.
-
-        **When to use**
-        - Find drugs with similar literature profiles
-        - Discover alternative compounds for research
-        - Expand drug scope for comparative analysis
-
-        **When not to use**
-        - Finding drugs with same target (use `get_drug_linked_targets`)
-        - Finding drugs for same indication (use indication data)
 
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.

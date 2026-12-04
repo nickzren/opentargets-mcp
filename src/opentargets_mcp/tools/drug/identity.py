@@ -23,15 +23,6 @@ class DrugIdentityApi:
     ) -> Dict[str, Any]:
         """Fetch identity, indication, and mechanism data for a drug. Indication rows carry `clinicalReportCount`, which counts report records, not unique trials; use `graphql_query` for full reports. A widely tested drug has hundreds of indications (over 70 KB); pass `compact=True` for the 10 most advanced with the total, without synonyms and trade names.
 
-        **When to use**
-        - Verify that a ChEMBL ID aligns with the intended compound
-        - Present mechanism of action, linked targets, or approval status to users
-        - Seed follow-up calls (e.g., to association tools) with linked target IDs
-
-        **When not to use**
-        - Searching for the correct ChEMBL ID (use `search_entities` first)
-        - Retrieving safety signals (use drug safety tools)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client session.
         - `chembl_id` (`str`): Identifier such as `"CHEMBL1862"`.
@@ -45,16 +36,6 @@ class DrugIdentityApi:
           `indications.count` is the upstream total; `rows` holds the first 500, most advanced stage first
           (page through `get_drug_linked_diseases`). Indication rows carry `clinicalReportCount` instead of
           the report list; use `graphql_query` for full clinical reports.
-
-        **Errors**
-        - Raises GraphQL/network exceptions via `OpenTargetsClient`.
-
-        **Example**
-        ```python
-        drug_api = DrugIdentityApi()
-        drug = await drug_api.get_drug_info(client, "CHEMBL1862")
-        print(drug["drug"]["name"], drug["drug"]["isApproved"])
-        ```
         """
         graphql_query = """
         query DrugInfo($chemblId: String!, $indicationSize: Int!, $full: Boolean!) {
@@ -126,31 +107,12 @@ class DrugIdentityApi:
     async def get_drug_cross_references(self, client: OpenTargetsClient, chembl_id: str) -> Dict[str, Any]:
         """Retrieve cross-database identifiers related to a drug.
 
-        **When to use**
-        - Link Open Targets drug records to external databases (DrugBank, PubChem, etc.)
-        - Display alternate molecule hierarchies (parent/child) in interfaces
-        - Prepare data integrations that require multiple identifier schemes
-
-        **When not to use**
-        - Fetching pharmacovigilance or safety details (use safety tools)
-        - Getting indication information (use `get_drug_info`)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `chembl_id` (`str`): Drug identifier.
 
         **Returns**
         - `Dict[str, Any]`: `{"drug": {"id": str, "name": str, "crossReferences": [{"source": str, "ids": [str, ...]}, ...], "parentMolecule": {...}, "childMolecules": [...]}}`.
-
-        **Errors**
-        - Propagates GraphQL/network failures.
-
-        **Example**
-        ```python
-        drug_api = DrugIdentityApi()
-        xrefs = await drug_api.get_drug_cross_references(client, "CHEMBL1862")
-        print(xrefs["drug"]["crossReferences"])
-        ```
         """
         graphql_query = """
         query DrugCrossReferences($chemblId: String!) {

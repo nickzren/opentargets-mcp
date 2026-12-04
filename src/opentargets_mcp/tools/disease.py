@@ -26,15 +26,6 @@ class DiseaseApi:
     ) -> Dict[str, Any]:
         """Retrieve core metadata for an Open Targets disease entity.
 
-        **When to use**
-        - Confirm that an EFO identifier corresponds to the expected disease concept
-        - Display synonyms, therapeutic areas, or descriptions prior to deeper analysis
-        - Provide canonical naming before fetching associations or evidence
-
-        **When not to use**
-        - Discovering the correct disease ID from a name (use `search_entities`)
-        - Listing targets linked to the disease (use `get_disease_associated_targets`)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client instance.
         - `efo_id` (`str`): Disease identifier such as `"MONDO_0005300"` or `"MONDO_0007254"`.
@@ -42,16 +33,6 @@ class DiseaseApi:
 
         **Returns**
         - `Dict[str, Any]`: `{ "disease": {"id": str, "name": str, "description": str, "synonyms": [...], "therapeuticAreas": [...], "dbXRefs": [...] } }`.
-
-        **Errors**
-        - GraphQL or network exceptions are propagated by `OpenTargetsClient`.
-
-        **Example**
-        ```python
-        disease_api = DiseaseApi()
-        details = await disease_api.get_disease_info(client, "MONDO_0005300")
-        print(details["disease"]["name"])
-        ```
         """
         graphql_query = """
         query DiseaseInfo($efoId: String!) {
@@ -86,15 +67,6 @@ class DiseaseApi:
     ) -> Dict[str, Any]:
         """List targets associated with a disease, including evidence scores.
 
-        **When to use**
-        - Prioritise targets for a disease program using Open Targets association scores
-        - Drive UI components that show paginated association tables
-        - Feed downstream analyses with target IDs linked to a disease
-
-        **When not to use**
-        - Exploring disease phenotypes (use `get_disease_phenotypes`)
-        - Investigating evidence at the variant or study level (use evidence/study tools)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `efo_id` (`str`): Disease identifier.
@@ -104,17 +76,6 @@ class DiseaseApi:
 
         **Returns**
         - `Dict[str, Any]`: Payload `{"disease": {"id": str, "name": str, "associatedTargets": {"count": int, "rows": [{"target": {...}, "score": float, "datatypeScores": [...]}, ...]}}}`.
-
-        **Errors**
-        - Propagates GraphQL/network failures.
-
-        **Example**
-        ```python
-        disease_api = DiseaseApi()
-        associations = await disease_api.get_disease_associated_targets(client, "MONDO_0005300", page_size=5)
-        for row in associations["disease"]["associatedTargets"]["rows"]:
-            print(row["target"]["approvedSymbol"], row["score"])
-        ```
         """
         graphql_query = """
         query DiseaseAssociatedTargets($efoId: String!, $pageIndex: Int!, $pageSize: Int!) {
@@ -152,15 +113,6 @@ class DiseaseApi:
     ) -> Dict[str, Any]:
         """Retrieve drugs with investigational or approved indications for a disease, ordered by clinical stage, then clinical report count (a display heuristic, not an evidence ranking). `clinicalReportCount` counts report records, not unique trials; use `graphql_query` for full reports.
 
-        **When to use**
-        - Answer "What drugs treat X disease?" questions
-        - Identify therapeutic options including clinical trial candidates
-        - Explore mechanism of action data for disease-drug relationships
-
-        **When not to use**
-        - Finding diseases for a drug (use `get_drug_linked_diseases`)
-        - Exploring target associations (use `get_disease_associated_targets`)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `efo_id` (`str`): Disease identifier such as `"MONDO_0005105"`.
@@ -175,17 +127,6 @@ class DiseaseApi:
           `status` is the first clinical report's `trialOverallStatus`.
           `clinicalReportCount` replaces the report list; use `graphql_query`
           for full clinical reports.
-
-        **Errors**
-        - GraphQL/network exceptions propagate via the client.
-
-        **Example**
-        ```python
-        disease_api = DiseaseApi()
-        drugs = await disease_api.get_disease_known_drugs(client, "MONDO_0005105", page_size=5)
-        for row in drugs["disease"]["knownDrugs"]["rows"]:
-            print(row["drug"]["name"], row["phase"])
-        ```
         """
         graphql_query = """
         query DiseaseKnownDrugs($efoId: String!, $pageIndex: Int!, $pageSize: Int!) {
@@ -232,24 +173,12 @@ class DiseaseApi:
     ) -> Dict[str, Any]:
         """Retrieve ontology structure for a disease including parents, children, and ancestors.
 
-        **When to use**
-        - Navigate disease hierarchy ("What are the subtypes of cancer?")
-        - Find parent therapeutic areas for a specific disease
-        - Explore disease relationships in the EFO ontology
-
-        **When not to use**
-        - Getting disease metadata (use `get_disease_info`)
-        - Finding associated targets (use `get_disease_associated_targets`)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `efo_id` (`str`): Disease identifier such as `"MONDO_0004979"`.
 
         **Returns**
         - `Dict[str, Any]`: `{"disease": {"id": str, "name": str, "parents": [...], "children": [...], "ancestors": [...], "descendants": [...], "therapeuticAreas": [...], "isTherapeuticArea": bool}}`.
-
-        **Errors**
-        - GraphQL/network exceptions propagate via the client.
         """
         graphql_query = """
         query DiseaseOntology($efoId: String!) {
@@ -290,15 +219,6 @@ class DiseaseApi:
         page_size: int = 25,
     ) -> Dict[str, Any]:
         """Return literature co-occurrence records mentioning a disease.
-
-        **When to use**
-        - Find publications discussing a specific disease
-        - Filter by co-mentioned entities (e.g., disease + target)
-        - Provide publication timelines with year filters
-
-        **When not to use**
-        - Looking for evidence data (use evidence tools)
-        - Finding disease-target associations (use `get_disease_associated_targets`)
 
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
@@ -370,15 +290,6 @@ class DiseaseApi:
         additional_entity_ids: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
         """Find semantically similar diseases based on PubMed embeddings.
-
-        **When to use**
-        - Expand disease scope ("What diseases are similar to asthma?")
-        - Find related conditions for comparative analysis
-        - Discover diseases with overlapping literature profiles
-
-        **When not to use**
-        - Finding disease subtypes (use `get_disease_ontology`)
-        - Looking for comorbidities (this is semantic similarity, not clinical)
 
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
@@ -460,15 +371,6 @@ class DiseaseApi:
     ) -> Dict[str, Any]:
         """Fetch HPO phenotype annotations linked to a disease.
 
-        **When to use**
-        - Summarise phenotypic manifestations associated with a disease for downstream reporting
-        - Obtain HPO terms to bridge to phenotype-driven tools
-        - Investigate supporting evidence metadata (frequency, modifiers, onset)
-
-        **When not to use**
-        - Accessing genetic associations or targets (see the association/evidence tools)
-        - Discovering diseases from phenotype terms (use search tools first)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `efo_id` (`str`): Disease identifier.
@@ -477,17 +379,6 @@ class DiseaseApi:
 
         **Returns**
         - `Dict[str, Any]`: Structure `{"disease": {"id": str, "name": str, "phenotypes": {"count": int, "rows": [{"phenotypeHPO": {...}, "phenotypeEFO": {...}, "evidence": [...]}, ...]}}}`.
-
-        **Errors**
-        - GraphQL query or transport errors are raised by the client.
-
-        **Example**
-        ```python
-        disease_api = DiseaseApi()
-        phenotypes = await disease_api.get_disease_phenotypes(client, "MONDO_0004979")
-        first_hpo = phenotypes["disease"]["phenotypes"]["rows"][0]["phenotypeHPO"]
-        print(first_hpo["id"], first_hpo["name"])
-        ```
         """
         graphql_query = """
         query DiseasePhenotypes($efoId: String!, $pageIndex: Int!, $pageSize: Int!) {

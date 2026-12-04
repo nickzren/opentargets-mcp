@@ -111,16 +111,6 @@ class SearchApi:
     ) -> Dict[str, Any]:
         """Search Open Targets entities and resolve synonyms to canonical IDs.
 
-        **When to use**
-        - Start any workflow that begins with a free-text gene, disease, or compound query
-        - Convert common synonyms (for example, `\"ERBB1\"`) into platform identifiers (`\"ENSG...\"`)
-        - Retrieve paginated ranked hits with confidence scores for UI display
-
-        **When not to use**
-        - You already know the exact entity identifier (call the domain tool directly)
-        - You need autocomplete suggestions while the user types (use `search_suggestions`)
-        - You want aggregated facet counts only (use `search_facets`)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): Configured GraphQL client.
         - `query_string` (`str`): Free-text term such as `"BRAF"` or `"melanoma"`.
@@ -130,17 +120,6 @@ class SearchApi:
 
         **Returns**
         - `Dict[str, Any]`: Response structured as `{"search": {"total": int, "hits": [...], "triples": [{"id": str, "entity": str, "name": str}, ...]}}`.
-
-        **Errors**
-        - Bubbles up GraphQL or network exceptions from `OpenTargetsClient`.
-
-        **Example**
-        ```python
-        search_api = SearchApi()
-        result = await search_api.search_entities(client, "BRAF", entity_names=["target"])
-        top_hit = result["search"]["hits"][0]
-        logger.info("%s %s", top_hit["id"], top_hit["object"]["approvedSymbol"])
-        ```
         """
         direct_results = await self._search_direct(
             client, query_string, entity_names, page_index, page_size
@@ -156,15 +135,6 @@ class SearchApi:
     ) -> Dict[str, Any]:
         """Return autocomplete suggestions for partially typed queries.
 
-        **When to use**
-        - Offer live search hints in conversational or UI agents
-        - Pre-validate user input before issuing a full search
-        - Guide users toward canonical spellings while they type
-
-        **When not to use**
-        - Fuzzy searching across the full corpus (use `search_entities`)
-        - Operating in environments without the optional `thefuzz` dependency
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client used to fetch candidate hits.
         - `query_prefix` (`str`): Partial term with at least three characters.
@@ -173,17 +143,6 @@ class SearchApi:
 
         **Returns**
         - `Dict[str, Any]`: Either `{"suggestions": [{"label": str, "score": int, "id": str, "entity": str}, ...]}` or an error dictionary when fuzzy matching is unavailable.
-
-        **Errors**
-        - Returns `{"error": "...requires thefuzz..."}` if the optional dependency is missing.
-        - Propagates client/network exceptions triggered during the candidate search.
-
-        **Example**
-        ```python
-        search_api = SearchApi()
-        suggestions = await search_api.search_suggestions(client, "mel", entity_names=["disease"])
-        logger.info([item["label"] for item in suggestions["suggestions"]])
-        ```
         """
         if not self.fuzzy_process:
             return {"error": "'thefuzz' library is required for suggestions."}
@@ -240,15 +199,6 @@ class SearchApi:
     ) -> Dict[str, Any]:
         """Identify targets, diseases, or drugs with similar association profiles to the seed target.
 
-        **When to use**
-        - Expand a target list by finding genes with overlapping disease or evidence profiles
-        - Prioritise follow-up genes in pathway or clustering analyses
-        - Provide recommendations when a user is exploring alternatives to a known target
-
-        **When not to use**
-        - Looking for disease-associated targets directly (use `get_target_associated_diseases`)
-        - Comparing expression or biology features (use the respective target biology tools)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `entity_id` (`str`): Ensembl gene identifier (`"ENSG..."`) for the reference target.
@@ -258,16 +208,6 @@ class SearchApi:
 
         **Returns**
         - `Dict[str, Any]`: GraphQL payload `{"target": {"id": str, "approvedSymbol": str, "similarEntities": {"count": int, "rows": [{"score": float, "object": {"__typename": str, "id": str, ...}}]}}}`.
-
-        **Errors**
-        - Raises GraphQL/network exceptions from `OpenTargetsClient` if the query fails.
-
-        **Example**
-        ```python
-        search_api = SearchApi()
-        similar = await search_api.get_similar_targets(client, "ENSG00000157764", threshold=0.6)
-        logger.info([hit["object"]["approvedSymbol"] for hit in similar["target"]["similarEntities"]["rows"]])
-        ```
         """
         validated_size = validate_required_int(size, "size", maximum=MAX_PAGE_SIZE)
         if threshold is not None and (
@@ -318,15 +258,6 @@ class SearchApi:
     ) -> Dict[str, Any]:
         """Return facet counts to help filter search results.
 
-        **When to use**
-        - Build dynamic filters (by GO term, pathway, target class, etc.) before issuing detailed queries
-        - Provide an overview of the distribution of results for a given search term
-        - Support UI components that need to know which categories have content
-
-        **When not to use**
-        - Fetching individual search hits (use `search_entities`)
-        - Needing aggregation beyond the built-in facet categories
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `query_string` (`Optional[str]`): Free-text term; defaults to `"*"` (all records) when omitted.
@@ -338,16 +269,6 @@ class SearchApi:
         **Returns**
         - `Dict[str, Any]`: Response `{"facets": {"total": int, "categories": [{"name": str, "total": int}, ...], "hits": [...]}}`.
           Each hit's `entityIds` can hold very many IDs (about 1,500 targets for GO:0006915 apoptotic process), so keep `page_size` small.
-
-        **Errors**
-        - GraphQL or network failures propagate from the client.
-
-        **Example**
-        ```python
-        search_api = SearchApi()
-        facets = await search_api.search_facets(client, query_string="BRAF")
-        logger.info(facets["facets"]["categories"])
-        ```
         """
         if not query_string:
             query_string = "*"

@@ -24,15 +24,6 @@ class TargetAssociationsApi:
     ) -> Dict[str, Any]:
         """List diseases linked to a target with association scores.
 
-        **When to use**
-        - Prioritise therapeutic opportunities for a gene
-        - Display paginated association tables with datatype breakdowns
-        - Provide context prior to drilling into evidence-level data
-
-        **When not to use**
-        - Looking for drug information (use `get_target_known_drugs`)
-        - Surfacing literature occurrences (use `get_target_literature_occurrences`)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `ensembl_id` (`str`): Target identifier.
@@ -42,16 +33,6 @@ class TargetAssociationsApi:
 
         **Returns**
         - `Dict[str, Any]`: `{"target": {"associatedDiseases": {"count": int, "rows": [{"disease": {...}, "score": float, "datatypeScores": [...]}, ...]}}}`.
-
-        **Errors**
-        - Propagates GraphQL/network exceptions.
-
-        **Example**
-        ```python
-        assoc_api = TargetAssociationsApi()
-        diseases = await assoc_api.get_target_associated_diseases(client, "ENSG00000157764", page_size=5)
-        print(diseases["target"]["associatedDiseases"]["rows"][0]["disease"]["name"])
-        ```
         """
         graphql_query = """
         query TargetAssociatedDiseases($ensemblId: String!, $pageIndex: Int!, $pageSize: Int!) {
@@ -81,15 +62,6 @@ class TargetAssociationsApi:
     ) -> Dict[str, Any]:
         """Return compounds with known activity on the target, ordered by clinical stage, then clinical report count (a display heuristic, not an evidence ranking). `clinicalReportCount` counts report records, not unique trials; use `graphql_query` for full reports. Each row lists every disease the drug is tested in, so one page can exceed 80 KB; pass `compact=True` for a `diseaseCount` instead.
 
-        **When to use**
-        - Inventory approved or investigational drugs acting on a gene
-        - Provide clinical phase and approval status in conversational replies
-        - Follow up by exploring disease context for each drug–target pair
-
-        **When not to use**
-        - Finding targets for a given drug (use drug association tools)
-        - Listing diseases without drug context (use `get_target_associated_diseases`)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `ensembl_id` (`str`): Target identifier.
@@ -107,16 +79,6 @@ class TargetAssociationsApi:
           `clinicalReportCount` replaces the report list; use `graphql_query`
           for full clinical reports. `mechanismOfAction` is no longer present on these rows;
           use `get_drug_info` for a drug's mechanisms.
-
-        **Errors**
-        - GraphQL/network exceptions are raised by the client.
-
-        **Example**
-        ```python
-        assoc_api = TargetAssociationsApi()
-        known = await assoc_api.get_target_known_drugs(client, "ENSG00000157764")
-        print(known["target"]["knownDrugs"]["rows"][0]["drug"]["name"])
-        ```
         """
         graphql_query = """
         query TargetKnownDrugs($ensemblId: String!, $pageIndex: Int!, $pageSize: Int!, $full: Boolean!) {
@@ -187,15 +149,6 @@ class TargetAssociationsApi:
     ) -> Dict[str, Any]:
         """Return literature co-occurrence records for a target.
 
-        **When to use**
-        - Surface PubMed/Europe PMC references that mention the target
-        - Filter by additional entity IDs to find co-mentions (e.g., gene + disease)
-        - Provide publication timelines with optional year/month filters
-
-        **When not to use**
-        - Retrieving association scores or evidence records (use dedicated tools)
-        - Performing full-text search; this operates on curated co-occurrence data
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `ensembl_id` (`str`): Target identifier.
@@ -207,18 +160,6 @@ class TargetAssociationsApi:
 
         **Returns**
         - `Dict[str, Any]`: Response `{"target": {"literatureOcurrences": {"count": int, "stats": {"earliestPubDate": int}, "rows": [{"pmid": str, "pmcid": str, "publicationDate": str}, ...]}}}`.
-
-        **Errors**
-        - GraphQL/network exceptions surface via the client.
-
-        **Example**
-        ```python
-        assoc_api = TargetAssociationsApi()
-        papers = await assoc_api.get_target_literature_occurrences(
-            client, "ENSG00000157764", additional_entity_ids=["MONDO_0005300"]
-        )
-        print(papers["target"]["literatureOcurrences"]["rows"][0]["pmid"])
-        ```
         """
 
         graphql_query = """

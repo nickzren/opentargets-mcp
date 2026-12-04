@@ -82,15 +82,6 @@ class TargetBiologyApi:
     ) -> Dict[str, Any]:
         """Return baseline expression measurements for a target across biosamples.
 
-        **When to use**
-        - Provide tissue- or cell-type context for a target in exploratory analyses
-        - Compare expression levels and specificity across biosamples
-        - Identify biosamples with elevated expression before target safety review
-
-        **When not to use**
-        - Exploring gene constraint or essentiality (use dedicated tools)
-        - Searching for targets by tissue (use search + filtering first)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `ensembl_id` (`str`): Target identifier.
@@ -100,16 +91,6 @@ class TargetBiologyApi:
 
         **Returns**
         - `Dict[str, Any]`: `{"target": {"id": str, "approvedSymbol": str, "baselineExpression": {"count": int, "rows": [{"datasourceId": str, "tissueBiosample": {...}, "median": float, ...}, ...]}}}`.
-
-        **Errors**
-        - GraphQL/network exceptions propagate via the client.
-
-        **Example**
-        ```python
-        biology_api = TargetBiologyApi()
-        expression = await biology_api.get_target_expression(client, "ENSG00000157764")
-        print(expression["target"]["baselineExpression"]["rows"][0]["tissueBiosample"]["biosampleName"])
-        ```
         """
         graphql_query = """
         query TargetExpression($ensemblId: String!, $pageIndex: Int!, $pageSize: Int!) {
@@ -152,15 +133,6 @@ class TargetBiologyApi:
     ) -> Dict[str, Any]:
         """List pathway memberships and Gene Ontology annotations for a target. A well-studied gene has hundreds of GO annotations (about 100 KB), many repeating one term with different evidence; pass `compact=True` for the unique GO terms and the pathways, one page at a time with totals.
 
-        **When to use**
-        - Summarise functional context (Reactome pathways, GO terms) for a gene
-        - Support reasoning about biological processes in conversational flows
-        - Provide curated annotations for enrichment analyses
-
-        **When not to use**
-        - Looking for protein–protein interactions (use `get_target_interactions`)
-        - Retrieving expression or phenotype data (use respective tools)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `ensembl_id` (`str`): Target identifier.
@@ -172,16 +144,6 @@ class TargetBiologyApi:
         - `Dict[str, Any]`: `{"target": {"id": str, "approvedSymbol": str, "pathways": [{"pathway": str, "pathwayId": str, "topLevelTerm": str}, ...], "geneOntology": [{"aspect": str, "geneProduct": str, "evidence": str, "source": str, "term": {"id": str, "name": str}}, ...]}}`, every entry, unpaged.
           With `compact=True`: `"pathways": {"count": int, "rows": [...]}` and `"geneOntology": {"count": int, "termCount": int, "rows": [{"aspect": str, "term": {"id": str, "name": str}}, ...]}`.
           `count` is the number of annotations and `termCount` the number of unique terms, which is what `rows` pages through.
-
-        **Errors**
-        - GraphQL/network errors bubble up from the client.
-
-        **Example**
-        ```python
-        biology_api = TargetBiologyApi()
-        annotations = await biology_api.get_target_pathways_and_go_terms(client, "ENSG00000157764")
-        print(annotations["target"]["pathways"][0]["pathway"])
-        ```
         """
         graphql_query = """
         query TargetPathwaysAndGOTerms($ensemblId: String!, $full: Boolean!) {
@@ -237,31 +199,12 @@ class TargetBiologyApi:
     ) -> Dict[str, Any]:
         """Retrieve cross-species homologues for a target gene.
 
-        **When to use**
-        - Investigate orthologous relationships for translational modelling
-        - Determine conservation of a target across organisms
-        - Surface identity percentages for similarity assessments
-
-        **When not to use**
-        - Evaluating phenotypes (use mouse phenotype tool)
-        - Checking human-only annotations (use identity/biology tools instead)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `ensembl_id` (`str`): Target identifier.
 
         **Returns**
         - `Dict[str, Any]`: `{"target": {"id": str, "approvedSymbol": str, "homologues": [{"speciesId": str, "targetGeneSymbol": str, "homologyType": str, ...}, ...]}}`.
-
-        **Errors**
-        - Propagates GraphQL/network exceptions.
-
-        **Example**
-        ```python
-        biology_api = TargetBiologyApi()
-        homologues = await biology_api.get_target_homologues(client, "ENSG00000157764")
-        print(homologues["target"]["homologues"][0]["speciesName"])
-        ```
         """
         graphql_query = """
         query TargetHomologues($ensemblId: String!) {
@@ -288,14 +231,6 @@ class TargetBiologyApi:
     ) -> Dict[str, Any]:
         """Return subcellular localisation annotations for a target.
 
-        **When to use**
-        - Assess where within the cell a protein is localised for target validation
-        - Provide localisation context (e.g., nucleus vs membrane) in dialogue
-        - Support tractability discussions that depend on cellular compartment
-
-        **When not to use**
-        - Seeking interaction partners or pathways (use corresponding tools)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `ensembl_id` (`str`): Target identifier.
@@ -304,16 +239,6 @@ class TargetBiologyApi:
         - `Dict[str, Any]`: `{"target": {"id": str, "approvedSymbol": str, "subcellularLocations": [{"location": str, "source": str, "termSL": str, "labelSL": str, "targetModifier": Optional[str]}, ...]}}`.
           `targetModifier` names the protein form a location applies to (e.g. a
           cleavage product or isoform); it is `null` when no qualifier is supplied.
-
-        **Errors**
-        - GraphQL/network exceptions propagate.
-
-        **Example**
-        ```python
-        biology_api = TargetBiologyApi()
-        locations = await biology_api.get_target_subcellular_locations(client, "ENSG00000157764")
-        print(locations["target"]["subcellularLocations"][0]["location"])
-        ```
         """
         graphql_query = """
         query TargetSubcellularLocations($ensemblId: String!) {
@@ -337,31 +262,12 @@ class TargetBiologyApi:
     ) -> Dict[str, Any]:
         """Fetch genetic constraint metrics (gnomAD) for a target.
 
-        **When to use**
-        - Understand intolerance to variation (LOEUF, pLI) during target selection
-        - Provide constraint values for safety or essentiality assessments
-        - Compare expected vs observed variant counts
-
-        **When not to use**
-        - Looking for cellular essentiality (use DepMap tool)
-        - Exploring disease associations (use association modules)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `ensembl_id` (`str`): Target identifier.
 
         **Returns**
         - `Dict[str, Any]`: `{"target": {"id": str, "approvedSymbol": str, "geneticConstraint": [{"constraintType": str, "score": float, "exp": float, "obs": float, ...}, ...]}}`.
-
-        **Errors**
-        - GraphQL/network errors bubble up.
-
-        **Example**
-        ```python
-        biology_api = TargetBiologyApi()
-        constraint = await biology_api.get_target_genetic_constraint(client, "ENSG00000157764")
-        print(constraint["target"]["geneticConstraint"][0]["constraintType"])
-        ```
         """
         graphql_query = """
         query TargetConstraint($ensemblId: String!) {
@@ -394,14 +300,6 @@ class TargetBiologyApi:
     ) -> Dict[str, Any]:
         """Retrieve mouse knockout phenotypes associated with a target.
 
-        **When to use**
-        - Understand in vivo phenotypes observed in MGI/IMPC models
-        - Provide supporting evidence for target function through animal models
-        - Inform safety assessments by reviewing phenotype classes
-
-        **When not to use**
-        - Fetching human evidence or associations (use relevant tools)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `ensembl_id` (`str`): Target identifier.
@@ -410,16 +308,6 @@ class TargetBiologyApi:
 
         **Returns**
         - `Dict[str, Any]`: `{"target": {"id": str, "approvedSymbol": str, "mousePhenotypes": {"count": int, "rows": [{"modelPhenotypeId": str, "modelPhenotypeLabel": str, "biologicalModels": [...], "modelPhenotypeClasses": [...]}, ...]}}}`.
-
-        **Errors**
-        - Propagates GraphQL/network exceptions.
-
-        **Example**
-        ```python
-        biology_api = TargetBiologyApi()
-        phenotypes = await biology_api.get_target_mouse_phenotypes(client, "ENSG00000157764")
-        print(phenotypes["target"]["mousePhenotypes"]["rows"][0]["modelPhenotypeLabel"])
-        ```
         """
         graphql_query = """
         query TargetMousePhenotypes($ensemblId: String!, $pageIndex: Int!, $pageSize: Int!) {
@@ -455,30 +343,12 @@ class TargetBiologyApi:
     ) -> Dict[str, Any]:
         """Return cancer hallmark annotations associated with a target.
 
-        **When to use**
-        - Describe how a target contributes to cancer hallmark capabilities
-        - Provide curated references (PMIDs) relating a gene to hallmark attributes
-        - Support oncology-focused prioritisation workflows
-
-        **When not to use**
-        - Examining non-oncology evidence (consider other modules)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `ensembl_id` (`str`): Target identifier.
 
         **Returns**
         - `Dict[str, Any]`: `{"target": {"id": str, "approvedSymbol": str, "hallmarks": {"attributes": [...], "cancerHallmarks": [...]}}}`.
-
-        **Errors**
-        - GraphQL/network errors propagate.
-
-        **Example**
-        ```python
-        biology_api = TargetBiologyApi()
-        hallmarks = await biology_api.get_target_hallmarks(client, "ENSG00000157764")
-        print(hallmarks["target"]["hallmarks"]["cancerHallmarks"][0]["label"])
-        ```
         """
         graphql_query = """
         query TargetHallmarks($ensemblId: String!) {
@@ -527,18 +397,6 @@ class TargetBiologyApi:
 
         **Errors**
         - `ValidationError` for a tissue the target has no screens in, listing the available tissues.
-        - GraphQL/network exceptions propagate.
-
-        **Example**
-        ```python
-        biology_api = TargetBiologyApi()
-        depmap = await biology_api.get_target_depmap_essentiality(client, "ENSG00000157764")
-        print(depmap["target"]["depMapEssentiality"]["rows"][0]["medianGeneEffect"])
-        lung = await biology_api.get_target_depmap_essentiality(
-            client, "ENSG00000157764", tissues=["lung"], include_screens=True
-        )
-        print(lung["target"]["depMapEssentiality"]["rows"][0]["screens"][0]["cellLineName"])
-        ```
         """
         graphql_query = """
         query TargetDepMapEssentiality($ensemblId: String!, $includeScreens: Boolean!) {
@@ -585,14 +443,6 @@ class TargetBiologyApi:
     ) -> Dict[str, Any]:
         """Retrieve protein interaction partners for a target from curated databases.
 
-        **When to use**
-        - Display interaction partners with confidence scores and datasource provenance
-        - Filter interactions by database (IntAct, Reactome, SIGNOR, etc.)
-        - Build network visualisations or answer connectivity questions
-
-        **When not to use**
-        - Exploring genetic associations or pathways (use other tools)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `ensembl_id` (`str`): Target identifier.
@@ -604,18 +454,6 @@ class TargetBiologyApi:
 
         **Returns**
         - `Dict[str, Any]`: `{"target": {"id": str, "approvedSymbol": str, "interactions": {"count": int, "rows": [{"intA": str, "targetB": {...}, "score": float, "sourceDatabase": str, ...}], "pageInfo": {...}}}}`.
-
-        **Errors**
-        - GraphQL/network exceptions are propagated by the client.
-
-        **Example**
-        ```python
-        biology_api = TargetBiologyApi()
-        interactions = await biology_api.get_target_interactions(
-            client, "ENSG00000157764", source_database="intact", score_threshold=0.5
-        )
-        print(interactions["target"]["interactions"]["rows"][0]["score"])
-        ```
         """
         graphql_query = """
         query TargetInteractions(

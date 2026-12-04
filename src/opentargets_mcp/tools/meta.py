@@ -32,31 +32,11 @@ class MetaApi:
     async def get_api_metadata(self, client: OpenTargetsClient) -> Dict[str, Any]:
         """Return Open Targets Platform release metadata.
 
-        **When to use**
-        - Validate that your MCP server targets the expected API release
-        - Surface release notes or data provenance alongside downstream analyses
-        - Troubleshoot mismatches between local cache versions and the live platform
-
-        **When not to use**
-        - Retrieving disease, target, or drug content (use the corresponding domain tool instead)
-        - Listing data sources (see `get_association_datasources`)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): Asynchronous GraphQL client configured for the Open Targets Platform.
 
         **Returns**
         - `Dict[str, Any]`: GraphQL payload shaped as `{"meta": {"name": str, "product": str, "apiVersion": {"year": str, "month": str, "revision": str}, "dataVersion": {"year": str, "month": str, "revision": str}}}`.
-
-        **Errors**
-        - Propagates `OpenTargetsClient` GraphQL errors if the API call fails.
-        - Underlying network exceptions from `aiohttp` bubble up unchanged.
-
-        **Example**
-        ```python
-        meta_api = MetaApi()
-        version_info = await meta_api.get_api_metadata(client)
-        print(version_info["meta"]["dataVersion"]["year"])
-        ```
         """
         graphql_query = """
         query ApiMetadata {
@@ -81,31 +61,11 @@ class MetaApi:
     async def get_association_datasources(self, client: OpenTargetsClient) -> Dict[str, Any]:
         """List sources contributing target–disease association evidence.
 
-        **When to use**
-        - Build UI filters keyed by association datasource or datatype
-        - Explain provenance for evidence supporting a therapeutic hypothesis
-        - Verify that a datasource you rely on exists in the current release
-
-        **When not to use**
-        - Fetching the actual association rows (use `get_target_associated_diseases` or disease equivalents)
-        - Exploring protein–protein interaction resources (use `get_interaction_resources`)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): Active GraphQL client session.
 
         **Returns**
         - `Dict[str, Any]`: Payload shaped as `{"associationDatasources": [{"datasource": str, "datatype": str}, ...]}`.
-
-        **Errors**
-        - Raises the underlying client exception if the GraphQL request fails.
-        - Network issues from the HTTP layer are propagated.
-
-        **Example**
-        ```python
-        meta_api = MetaApi()
-        datasources = await meta_api.get_association_datasources(client)
-        print({item["datasource"] for item in datasources["associationDatasources"]})
-        ```
         """
         graphql_query = """
         query AssociationDatasources {
@@ -120,31 +80,11 @@ class MetaApi:
     async def get_interaction_resources(self, client: OpenTargetsClient) -> Dict[str, Any]:
         """Enumerate interaction databases integrated into Open Targets.
 
-        **When to use**
-        - Audit which molecular interaction repositories underpin interaction-aware tools
-        - Display citation information alongside interaction results
-        - Confirm database versions before comparing across releases
-
-        **When not to use**
-        - Downloading individual interaction edges (use target interaction tools for that)
-        - Exploring association datasources (see `get_association_datasources`)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): Active GraphQL transport.
 
         **Returns**
         - `Dict[str, Any]`: Structure `{"interactionResources": [{"sourceDatabase": str, "databaseVersion": str}, ...]}`.
-
-        **Errors**
-        - GraphQL or HTTP failures are re-raised from the underlying client.
-
-        **Example**
-        ```python
-        meta_api = MetaApi()
-        resources = await meta_api.get_interaction_resources(client)
-        for entry in resources["interactionResources"]:
-            print(entry["sourceDatabase"], entry["databaseVersion"])
-        ```
         """
         graphql_query = """
         query InteractionResources {
@@ -162,15 +102,6 @@ class MetaApi:
         ensembl_ids: List[str],
     ) -> Dict[str, Any]:
         """Retrieve multiple targets in a single request.
-
-        **When to use**
-        - Efficiently fetch data for a list of known target IDs
-        - Batch operations when exploring multiple genes
-        - Reduce API calls when you have multiple Ensembl IDs
-
-        **When not to use**
-        - Searching for targets by name (use `search_entities`)
-        - Getting detailed target data (use specific target tools)
 
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
@@ -211,15 +142,6 @@ class MetaApi:
     ) -> Dict[str, Any]:
         """Retrieve multiple diseases in a single request.
 
-        **When to use**
-        - Efficiently fetch data for a list of known disease IDs
-        - Batch operations when exploring multiple conditions
-        - Reduce API calls when you have multiple disease IDs
-
-        **When not to use**
-        - Searching for diseases by name (use `search_entities`)
-        - Getting detailed disease data (use specific disease tools)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `efo_ids` (`List[str]`): Disease IDs, mostly MONDO since EFO 3.88 (e.g., `["MONDO_0004979", "MONDO_0005105"]`).
@@ -255,15 +177,6 @@ class MetaApi:
         chembl_ids: List[str],
     ) -> Dict[str, Any]:
         """Retrieve multiple drugs in a single request.
-
-        **When to use**
-        - Efficiently fetch data for a list of known drug IDs
-        - Batch operations when exploring multiple compounds
-        - Reduce API calls when you have multiple ChEMBL IDs
-
-        **When not to use**
-        - Searching for drugs by name (use `search_entities`)
-        - Getting detailed drug data (use specific drug tools)
 
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
@@ -307,15 +220,6 @@ class MetaApi:
     ) -> Dict[str, Any]:
         """Map free-text terms to canonical Open Targets identifiers.
 
-        **When to use**
-        - Translate user input (gene symbols, disease names, compound aliases) into IDs used by other tools
-        - Provide disambiguation suggestions when a search term matches multiple entities
-        - Pre-populate downstream calls (e.g., pick the highest scoring target ID before fetching associations)
-
-        **When not to use**
-        - Performing fuzzy search with pagination or scoring (use `search_entities`)
-        - Restricting to a single entity type that already matches your identifier (call the specific tool directly)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `query_terms` (`List[str]`): One or more free-text values such as `["BRAF", "melanoma", "rs12345"]`.
@@ -323,17 +227,6 @@ class MetaApi:
 
         **Returns**
         - `Dict[str, Any]`: GraphQL response `{"mapIds": {"total": int, "mappings": [...], "aggregations": {...}}}` where each mapping includes candidate hits with scores and entity metadata.
-
-        **Errors**
-        - Propagates client/network exceptions from `OpenTargetsClient`.
-
-        **Example**
-        ```python
-        meta_api = MetaApi()
-        resolved = await meta_api.map_ids(client, ["BRAF"], entity_names=["target"])
-        best = resolved["mapIds"]["mappings"][0]["hits"][0]
-        print(best["id"], best["score"])
-        ```
         """
         graphql_query = """
         query MapIds($queryTerms: [String!]!, $entityNames: [EntityType!]) {

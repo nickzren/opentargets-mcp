@@ -55,7 +55,7 @@ uv run pytest -m live                            # live API
 
 ## When editing tools
 1. Write the GraphQL query inline in the tool method under `src/opentargets_mcp/tools/<domain>.py`.
-2. Registration is automatic: public coroutines on the `*Api` classes become tools, and the first docstring paragraph is the tool description. Only a new `*Api` class must be added in `server.py`.
+2. Registration is automatic: public coroutines on the `*Api` classes become tools, and the first docstring paragraph is the tool description. Only a new `*Api` class must be added in `server.py`. An agent sees that paragraph and the argument descriptions in `server.py` (`_PARAM_DESCRIPTIONS`), nothing else from the docstring: every argument needs a description there, and the rest of the docstring documents the Python API (Parameters, Returns, specific errors).
 3. Update `--list-tools` count in README if the catalog grows.
 4. Add a unit test mocking the GraphQL response.
 5. After changing a tool's query or response shape, regenerate the valid `fields` paths with `uv run python -m tests.test_field_paths` (writes `src/opentargets_mcp/field_paths.json`; never edit it by hand).

@@ -795,9 +795,9 @@ def test_extract_tool_description_returns_only_summary_line():
     assert summary == "Retrieve core identity details for a target gene."
 
     long_doc = (api.get_target_info.__doc__ or "").strip()
-    assert "**When to use**" in long_doc
+    assert "**Parameters**" in long_doc
     assert summary is not None
-    assert "**When to use**" not in summary
+    assert "**Parameters**" not in summary
 
 
 def test_extract_tool_description_handles_missing_and_blank_docstrings():
