@@ -46,7 +46,6 @@ __all__ = [
 # ---------------------------------------------------------------------------
 # Logging & environment setup
 # ---------------------------------------------------------------------------
-load_dotenv()
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
@@ -537,6 +536,8 @@ def _run_transport(args: argparse.Namespace) -> None:
 
 
 def main() -> None:
+    # Loaded here, not on import, so importing the server has no side effects.
+    load_dotenv()
     settings = ServerSettings()
     parser = _build_arg_parser(settings)
     args = parser.parse_args()
