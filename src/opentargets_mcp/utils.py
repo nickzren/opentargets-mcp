@@ -57,7 +57,8 @@ def select_fields(payload: Any, fields: Optional[Iterable[str]] = None) -> Any:
     if not fields:
         return payload
 
-    return _project_field_tree(payload, _build_field_tree(fields))
+    tree = _build_field_tree(fields)
+    return _project_field_tree(payload, tree) if tree else payload
 
 
 @lru_cache(maxsize=1)
@@ -80,7 +81,12 @@ def validate_field_paths(fields: Iterable[str], known: frozenset[str]) -> None:
     problems = []
     for path in fields:
         parts = [part for part in path.split(".") if part]
-        if not parts or ".".join(parts) in known:
+        if not parts:
+            # It would select nothing, and so return the whole response.
+            roots = sorted(candidate for candidate in known if "." not in candidate)
+            problems.append(f"Empty fields path '{path}': start from {', '.join(roots)}")
+            continue
+        if ".".join(parts) in known:
             continue
         # Report against the deepest part of the path that does exist.
         depth = len(parts) - 1
@@ -97,6 +103,8 @@ def validate_field_paths(fields: Iterable[str], known: frozenset[str]) -> None:
         close = difflib.get_close_matches(parts[depth], names, n=3)
         if close:
             hint = f"did you mean {', '.join(prefix + name for name in close)}?"
+        elif not siblings:
+            hint = f"{prefix[:-1]} has no subfields"
         else:
             more = f" (+{len(siblings) - 25} more)" if len(siblings) > 25 else ""
             hint = f"valid here: {', '.join(siblings[:25])}{more}"
@@ -106,27 +114,34 @@ def validate_field_paths(fields: Iterable[str], known: frozenset[str]) -> None:
 
 
 def _build_field_tree(fields: Iterable[str]) -> dict[str, Any]:
+    """Nest the requested paths; `None` marks a field that is kept whole."""
     tree: dict[str, Any] = {}
     for path in fields:
-        if not path:
-            continue
+        parts = [part for part in path.split(".") if part]
         node = tree
-        for part in filter(None, path.split(".")):
-            node = node.setdefault(part, {})
+        for part in parts[:-1]:
+            child = node.setdefault(part, {})
+            if child is None:
+                # A parent asked for whole keeps everything, whatever the order.
+                break
+            node = child
+        else:
+            if parts:
+                node[parts[-1]] = None
     return tree
 
 
-def _project_field_tree(value: Any, spec: dict[str, Any]) -> Any:
-    if not spec:
+def _project_field_tree(value: Any, spec: Optional[dict[str, Any]]) -> Any:
+    if spec is None:
         return value
     if isinstance(value, list):
         return [_project_field_tree(item, spec) for item in value]
     if isinstance(value, dict):
-        output: dict[str, Any] = {}
-        for key, child in spec.items():
-            if key in value:
-                output[key] = _project_field_tree(value[key], child)
-        return output
+        return {
+            key: _project_field_tree(value[key], child)
+            for key, child in spec.items()
+            if key in value
+        }
     return value
 
 

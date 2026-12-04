@@ -15,6 +15,7 @@ import inspect
 import itertools
 import json
 import pathlib
+import re
 
 import pytest
 from fastmcp import Client
@@ -48,7 +49,7 @@ from opentargets_mcp.tools import (
     VariantApi,
     WorkflowApi,
 )
-from opentargets_mcp.utils import field_paths, validate_field_paths
+from opentargets_mcp.utils import field_paths, select_fields, validate_field_paths
 
 SNAPSHOT = pathlib.Path(__file__).parent / "fixtures" / "schema.graphql"
 OUTPUT = pathlib.Path(opentargets_mcp.__file__).parent / "field_paths.json"
@@ -280,11 +281,40 @@ KNOWN = frozenset(
         ["target.approvedSymbol"],
         ["target"],
         ["target.genomicLocation"],
-        ["target..id", ""],
+        ["target..id"],
     ],
 )
 def test_known_paths_and_their_parents_are_accepted(fields):
     validate_field_paths(fields, KNOWN)
+
+
+@pytest.mark.parametrize("path", ["", "...", "."])
+def test_a_path_that_names_nothing_is_rejected(path):
+    """It would select nothing, which returns the whole response."""
+    with pytest.raises(ValidationError, match=rf"Empty fields path '{re.escape(path)}': start from target$"):
+        validate_field_paths(["target.id", path], KNOWN)
+
+
+def test_a_path_below_a_leaf_says_the_leaf_has_no_subfields():
+    with pytest.raises(ValidationError, match=r"'target.id.foo': target.id has no subfields$"):
+        validate_field_paths(["target.id.foo"], KNOWN)
+
+
+@pytest.mark.parametrize(
+    "fields", [["target", "target.id"], ["target.id", "target"], ["target.id", "target", "target.id"]]
+)
+def test_a_parent_keeps_its_whole_subtree_whatever_the_order(fields):
+    payload = {"target": {"id": "ENSG00000157764", "approvedSymbol": "BRAF"}, "other": 1}
+
+    assert select_fields(payload, fields) == {"target": payload["target"]}
+
+
+def test_sibling_paths_and_list_rows_are_projected():
+    payload = {"target": {"id": "x", "rows": [{"a": 1, "b": 2}, {"a": 3, "b": 4}], "extra": True}}
+
+    assert select_fields(payload, ["target.rows.a", "target.id"]) == {
+        "target": {"id": "x", "rows": [{"a": 1}, {"a": 3}]}
+    }
 
 
 def test_a_misspelled_path_names_the_closest_one():
@@ -343,6 +373,36 @@ async def test_an_unknown_path_is_rejected_before_any_request(monkeypatch):
     assert result.is_error
     assert "did you mean target.approvedSymbol" in result.content[0].text
     assert client.queries == 0
+
+
+@pytest.mark.asyncio
+async def test_a_path_that_names_nothing_is_rejected_before_any_request(monkeypatch):
+    client, result = await _call(
+        monkeypatch,
+        "get_target_info",
+        {"ensembl_id": "ENSG00000157764", "fields": ["..."]},
+        {"target": {"id": "ENSG00000157764"}},
+    )
+
+    assert result.is_error
+    assert "Empty fields path '...'" in result.content[0].text
+    assert client.queries == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tool", ["get_target_info", "get_target_tractability"])
+async def test_a_parent_and_its_child_return_the_whole_parent(monkeypatch, tool):
+    """Both for a tool with its own `fields` argument and for one given it by the server."""
+    response = {"target": {"id": "ENSG00000157764", "approvedSymbol": "BRAF"}}
+
+    _client, result = await _call(
+        monkeypatch,
+        tool,
+        {"ensembl_id": "ENSG00000157764", "fields": ["target", "target.id"]},
+        response,
+    )
+
+    assert result.structured_content == response
 
 
 @pytest.mark.asyncio
