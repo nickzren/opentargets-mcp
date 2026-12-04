@@ -34,6 +34,21 @@ async def test_every_shared_description_reaches_the_input_schema():
     assert described == set(DESCRIPTIONS)
 
 
+@pytest.mark.asyncio
+async def test_every_tool_argument_has_a_description():
+    """Docstrings never reach an agent; the input schema is all it sees of an argument."""
+    async with Client(server_module.mcp) as mcp_client:
+        tools = await mcp_client.list_tools()
+
+    undescribed = [
+        f"{tool.name}.{name}"
+        for tool in tools
+        for name, schema in tool.inputSchema["properties"].items()
+        if not schema.get("description")
+    ]
+    assert not undescribed
+
+
 def test_wrapper_keeps_signature_and_leaves_method_annotations_alone():
     method = MetaApi().map_ids
     wrapper = server_module._make_tool_wrapper(method)
