@@ -20,15 +20,6 @@ class StudyApi:
     ) -> Dict[str, Any]:
         """Retrieve metadata and cohort details for a GWAS study.
 
-        **When to use**
-        - Confirm study attributes (trait, cohorts, publication) before analysing loci
-        - Provide study summaries in conversational responses
-        - Access LD population structure and QC fields for deeper analysis
-
-        **When not to use**
-        - Listing studies for a disease (use `get_studies_by_disease`)
-        - Obtaining credible sets or loci (use `get_study_credible_sets`)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `study_id` (`str`): Study identifier such as `"GCST90002357"`.
@@ -36,16 +27,6 @@ class StudyApi:
 
         **Returns**
         - `Dict[str, Any]`: `{"study": {"id": str, "studyType": str, "traitFromSource": str, "publicationTitle": str, "nSamples": int, ...}}`.
-
-        **Errors**
-        - GraphQL/network exceptions propagate via the client.
-
-        **Example**
-        ```python
-        study_api = StudyApi()
-        study = await study_api.get_study_info(client, "GCST90002357")
-        print(study["study"]["traitFromSource"])
-        ```
         """
         graphql_query = """
         query StudyInfo($studyId: String!) {
@@ -124,15 +105,6 @@ class StudyApi:
     ) -> Dict[str, Any]:
         """List studies linked to one or more diseases.
 
-        **When to use**
-        - Find GWAS or other studies relevant to a disease programme
-        - Filter by code-reported indirect associations (via `enable_indirect`)
-        - Combine pagination with user prompts to explore multiple pages
-
-        **When not to use**
-        - Fetching detailed study metadata (use `get_study_info`)
-        - Investigating credible sets or loci (use `get_study_credible_sets`)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `disease_ids` (`List[str]`): One or more EFO/MONDO IDs.
@@ -144,16 +116,6 @@ class StudyApi:
 
         **Returns**
         - `Dict[str, Any]`: `{"studies": {"count": int, "rows": [{"id": str, "traitFromSource": str, "nSamples": int, ...}, ...]}}`.
-
-        **Errors**
-        - GraphQL/network exceptions bubble up from the client.
-
-        **Example**
-        ```python
-        study_api = StudyApi()
-        studies = await study_api.get_studies_by_disease(client, ["MONDO_0005300"], page_size=5)
-        print([row["id"] for row in studies["studies"]["rows"]])
-        ```
         """
         graphql_query = """
         query StudiesByDisease(
@@ -215,15 +177,6 @@ class StudyApi:
     ) -> Dict[str, Any]:
         """Retrieve fine-mapped credible sets for a study.
 
-        **When to use**
-        - Examine loci from fine-mapping analyses with posterior probabilities
-        - Provide result tables that include variant-level annotations
-        - Fetch high-confidence intervals before prioritising causal variants
-
-        **When not to use**
-        - Accessing a single locus by ID (use `get_credible_set_by_id`)
-        - Reviewing study metadata alone (use `get_study_info`)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `study_id` (`str`): Study identifier.
@@ -235,16 +188,6 @@ class StudyApi:
         - `Dict[str, Any]`: `{"study": {"id": str, "credibleSets": {"count": int, "rows": [{"credibleSetId": str, "confidence": int, "leadVariant": {...}, "locus": {...}}, ...]}}}`.
           `confidence` runs from 1 (PICS from a top hit) to 4 (SuSiE with in-sample LD); `logBayesFactor` is a natural log.
           Credible set IDs change between Open Targets releases.
-
-        **Errors**
-        - GraphQL/network exceptions propagate via the client.
-
-        **Example**
-        ```python
-        study_api = StudyApi()
-        credible = await study_api.get_study_credible_sets(client, "GCST90002357", page_size=3)
-        print(credible["study"]["credibleSets"]["rows"][0]["credibleSetId"])
-        ```
         """
         graphql_query = """
         query StudyCredibleSets($studyId: String!, $pageIndex: Int!, $pageSize: Int!) {
@@ -307,14 +250,6 @@ class StudyApi:
     async def get_credible_set_by_id(self, client: OpenTargetsClient, credible_set_id: str) -> Dict[str, Any]:
         """Fetch detailed information for a specific credible set.
 
-        **When to use**
-        - Drill into a single credible set returned from pagination results
-        - Examine locus-level variant posterior probabilities and L2G predictions
-        - Present publication context and variant consequences for a locus
-
-        **When not to use**
-        - Listing multiple loci (use `get_study_credible_sets`)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `credible_set_id` (`str`): `credibleSetId` from credible-set results, such as `"f238aa70f580318463983b7b351e6a39"`. IDs change between Open Targets releases.
@@ -322,16 +257,6 @@ class StudyApi:
         **Returns**
         - `Dict[str, Any]`: `{"credibleSet": {"credibleSetId": str, "studyId": str, "confidence": int, "leadVariant": {...}, "l2GPredictions": {...}, ...}}`; `{"credibleSet": null}` for an unknown ID.
           For a molecular QTL credible set the gene is `study.target`.
-
-        **Errors**
-        - GraphQL/network exceptions bubble up.
-
-        **Example**
-        ```python
-        study_api = StudyApi()
-        locus = await study_api.get_credible_set_by_id(client, "f238aa70f580318463983b7b351e6a39")
-        print(locus["credibleSet"]["leadVariant"]["id"])
-        ```
         """
         graphql_query = """
         query CredibleSetById($credibleSetId: String!) {
@@ -405,15 +330,6 @@ class StudyApi:
     ) -> Dict[str, Any]:
         """Retrieve colocalisation results for a credible set.
 
-        **When to use**
-        - Identify GWAS-GWAS or GWAS-molQTL overlapping credible sets
-        - Find shared causal variants between traits using COLOC or eCAVIAR methods
-        - Prioritise causal genes by linking GWAS signals to eQTL/pQTL evidence
-
-        **When not to use**
-        - Fetching credible set metadata without colocalisation (use `get_credible_set_by_id`)
-        - Listing all credible sets for a study (use `get_study_credible_sets`)
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `credible_set_id` (`str`): `credibleSetId` from credible-set results.
@@ -422,17 +338,6 @@ class StudyApi:
 
         **Returns**
         - `Dict[str, Any]`: `{"credibleSet": {"credibleSetId": str, "colocalisation": {"count": int, "rows": [{"colocalisationMethod": str, "h4": float, "otherCredibleSet": {...}}, ...]}}}`, across every study type.
-
-        **Errors**
-        - GraphQL/network exceptions bubble up.
-
-        **Example**
-        ```python
-        study_api = StudyApi()
-        coloc = await study_api.get_credible_set_colocalisation(client, "f238aa70f580318463983b7b351e6a39")
-        for row in coloc["credibleSet"]["colocalisation"]["rows"]:
-            print(row["colocalisationMethod"], row["h4"])
-        ```
         """
         graphql_query = """
         query CredibleSetColocalisation($credibleSetId: String!, $pageIndex: Int!, $pageSize: Int!) {
@@ -511,15 +416,6 @@ class StudyApi:
     ) -> Dict[str, Any]:
         """Look up credible sets by ID, or list them for one study or one variant.
 
-        **When to use**
-        - Fetch several credible sets by `credibleSetId` in one call
-        - List the credible sets of one study, or those containing one variant
-        - Filter a variant's credible sets by study type (gwas, eqtl, pqtl, sqtl, tuqtl, sceqtl)
-
-        **When not to use**
-        - Fetching a single credible set with its L2G predictions (use `get_credible_set_by_id`)
-        - Positional searches: the Open Targets API no longer filters credible sets by region
-
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `credible_set_ids` (`Optional[List[str]]`): Credible set IDs to fetch.
@@ -539,19 +435,6 @@ class StudyApi:
         - `ValidationError` unless exactly one of `credible_set_ids`, `study_ids` (one ID) or
           `variant_ids` (one ID) is given, or if `study_types` is set without `variant_ids`:
           the Open Targets API offers no other credible-set filters.
-        - GraphQL/network exceptions propagate.
-
-        **Example**
-        ```python
-        study_api = StudyApi()
-        # Find all eQTL credible sets for a variant
-        results = await study_api.get_credible_sets(
-            client,
-            variant_ids=["1_154453788_C_T"],
-            study_types=["eqtl"]
-        )
-        print(results["credibleSets"]["count"])
-        ```
         """
         graphql_query = """
         query CredibleSets(
