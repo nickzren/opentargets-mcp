@@ -273,6 +273,14 @@ def _wrap_query_result(payload: Dict[str, Any]) -> Dict[str, Any]:
         return {"status": "error", "result": None, "message": errors}
     if errors:
         return {"status": "warning", "result": data, "message": errors}
+    if not isinstance(data, dict):
+        # GraphQL allows null data only alongside errors: this is a broken
+        # response, not an empty answer.
+        return {
+            "status": "error",
+            "result": None,
+            "message": [{"message": "Response without data from GraphQL endpoint"}],
+        }
     return {"status": "success", "result": data, "message": None}
 
 

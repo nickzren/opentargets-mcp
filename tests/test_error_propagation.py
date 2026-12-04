@@ -246,3 +246,37 @@ async def test_unknown_entity_is_a_valid_answer_and_is_cached():
     assert await client._query("{ target { id } }") == {"target": None}
     assert await client._query("{ target { id } }") == {"target": None}
     assert client.session.calls == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "body",
+    ["{}", '{"data": null}', '{"data": []}', '{"message": "upstream maintenance"}'],
+)
+async def test_raw_graphql_tool_reports_http_200_without_data_as_an_error(body):
+    """It used to come back as `status: success` with a null result."""
+    result = await GraphqlApi().graphql_query(_client_with([body]), "{ target { id } }")
+
+    assert result["status"] == "error"
+    assert result["result"] is None
+    assert "without data" in result["message"][0]["message"]
+
+
+@pytest.mark.asyncio
+async def test_raw_graphql_tool_still_reports_an_unknown_entity_as_success():
+    result = await GraphqlApi().graphql_query(
+        _client_with(['{"data": {"target": null}}']), "{ target { id } }"
+    )
+    assert result == {"status": "success", "result": {"target": None}, "message": None}
+
+
+@pytest.mark.asyncio
+async def test_raw_graphql_batch_counts_http_200_without_data_as_failed():
+    client = _client_with(["{}", GOOD_BODY])
+
+    result = await GraphqlApi().graphql_batch_query(
+        client, "{ target { id } }", variables_list=[{"n": 1}, {"n": 2}], max_concurrency=1
+    )
+
+    assert result["summary"] == {"total": 2, "successful": 1, "warning": 0, "failed": 1}
+    assert result["status"] == "warning"
