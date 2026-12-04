@@ -14,9 +14,9 @@ from ..resolver import (
     _looks_like_id,
     _top_hits,
 )
+from ..utils import promote_clinical_candidates
 from .disease import DiseaseApi
 from .meta import MetaApi
-from .target import TargetApi
 
 MAX_WORKFLOW_TARGETS = 200
 MAX_WORKFLOW_DRUGS_PER_TARGET = 100
@@ -29,8 +29,43 @@ class WorkflowApi:
 
     def __init__(self) -> None:
         self._disease_api = DiseaseApi()
-        self._target_api = TargetApi()
         self._meta_api = MetaApi()
+
+    async def _known_drugs(
+        self, client: OpenTargetsClient, ensembl_id: str, page_size: int
+    ) -> Dict[str, Any]:
+        """Fetch a target's known drugs with only the fields the ranking reads.
+
+        `get_target_known_drugs` also downloads each row's diseases and each
+        drug's warnings and description: about twice the bytes, all unused here.
+        """
+        graphql_query = """
+        query RepurposingKnownDrugs($ensemblId: String!, $pageSize: Int!) {
+            target(ensemblId: $ensemblId) {
+                drugAndClinicalCandidates(page: {index: 0, size: $pageSize}) {
+                    count
+                    rows {
+                        id
+                        maxClinicalStage
+                        drug {
+                            id
+                            name
+                            drugType
+                            maximumClinicalStage
+                        }
+                        clinicalReports {
+                            trialOverallStatus
+                        }
+                    }
+                }
+            }
+        }
+        """
+        result = await client._query(
+            graphql_query, {"ensemblId": ensembl_id, "pageSize": page_size}
+        )
+        promote_clinical_candidates(result.get("target"))
+        return result
 
     async def _resolve_disease_id(self, client: OpenTargetsClient, value: str) -> str:
         if _looks_like_id(value, _DISEASE_ID_PATTERNS):
@@ -157,7 +192,7 @@ class WorkflowApi:
 
         async def fetch_known_drugs(target_row: Dict[str, Any]) -> Dict[str, Any]:
             async with semaphore:
-                payload = await self._target_api.get_target_known_drugs(
+                payload = await self._known_drugs(
                     client=client,
                     ensembl_id=target_row["target_id"],
                     page_size=max_drugs_per_target,

@@ -113,7 +113,7 @@ async def test_get_drug_repurposing_candidates_aggregates_and_ranks(monkeypatch)
         return {"target": {"knownDrugs": {"rows": []}}}
 
     monkeypatch.setattr(api._disease_api, "get_disease_associated_targets", fake_associations)
-    monkeypatch.setattr(api._target_api, "get_target_known_drugs", fake_known_drugs)
+    monkeypatch.setattr(api, "_known_drugs", fake_known_drugs)
 
     result = await api.get_drug_repurposing_candidates(
         client=object(),
@@ -172,7 +172,7 @@ async def test_get_drug_repurposing_candidates_respects_approved_only(monkeypatc
         }
 
     monkeypatch.setattr(api._disease_api, "get_disease_associated_targets", fake_associations)
-    monkeypatch.setattr(api._target_api, "get_target_known_drugs", fake_known_drugs)
+    monkeypatch.setattr(api, "_known_drugs", fake_known_drugs)
 
     result = await api.get_drug_repurposing_candidates(
         client=object(),
@@ -222,7 +222,7 @@ async def test_get_drug_repurposing_candidates_survives_partial_target_failures(
         }
 
     monkeypatch.setattr(api._disease_api, "get_disease_associated_targets", fake_associations)
-    monkeypatch.setattr(api._target_api, "get_target_known_drugs", fake_known_drugs)
+    monkeypatch.setattr(api, "_known_drugs", fake_known_drugs)
 
     result = await api.get_drug_repurposing_candidates(
         client=object(),
@@ -389,7 +389,7 @@ async def test_get_drug_repurposing_candidates_reports_when_every_lookup_fails(
         raise RuntimeError("upstream down")
 
     monkeypatch.setattr(api._disease_api, "get_disease_associated_targets", _two_target_associations)
-    monkeypatch.setattr(api._target_api, "get_target_known_drugs", failing_known_drugs)
+    monkeypatch.setattr(api, "_known_drugs", failing_known_drugs)
 
     result = await api.get_drug_repurposing_candidates(client=object(), efo_id="EFO_123")
 
@@ -422,7 +422,7 @@ async def test_get_drug_repurposing_candidates_keeps_row_stage_on_support_rows(
         }
 
     monkeypatch.setattr(api._disease_api, "get_disease_associated_targets", _two_target_associations)
-    monkeypatch.setattr(api._target_api, "get_target_known_drugs", fake_known_drugs)
+    monkeypatch.setattr(api, "_known_drugs", fake_known_drugs)
 
     every_phase = await api.get_drug_repurposing_candidates(
         client=object(), efo_id="EFO_123", min_clinical_phase=0
@@ -496,10 +496,9 @@ class _UpstreamClient:
                 {"target": {"id": "ENSG_T2", "approvedSymbol": "T2", "approvedName": "two"}, "score": 0.5},
             ]
             return {"disease": {"id": "MONDO_1", "name": "d", "associatedTargets": {"count": 2, "rows": rows}}}
-        if "query TargetKnownDrugs" in query:
+        if "query RepurposingKnownDrugs" in query:
             rows = copy.deepcopy(_KNOWN_DRUG_ROWS[variables["ensemblId"]])
-            start = variables["pageIndex"] * variables["pageSize"]
-            page = rows[start : start + variables["pageSize"]]
+            page = rows[: variables["pageSize"]]
             return {"target": {"drugAndClinicalCandidates": {"count": len(rows), "rows": page}}}
         raise AssertionError(query)
 
