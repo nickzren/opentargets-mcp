@@ -235,11 +235,33 @@ def test_data_release_passes_when_the_snapshot_is_current():
     assert result.status is Status.PASS
 
 
-def test_data_release_fails_when_a_newer_release_is_live():
-    result = evaluate_data_release("27.03", "26.12")
+@pytest.mark.parametrize("live", ["27.03", "27.3", "26.13", "100.01"])
+def test_data_release_fails_when_a_newer_release_is_live(live):
+    result = evaluate_data_release(live, "26.12")
     assert result.status is Status.FAIL
-    assert "27.03" in result.summary and "26.12" in result.summary
+    assert live in result.summary and "26.12" in result.summary
     assert "AGENTS.md" in result.detail
+
+
+@pytest.mark.parametrize("live, snapshot", [("27.3", "27.03"), ("27.03", "27.3"), ("026.12", "26.12")])
+def test_data_release_compares_numbers_not_spellings(live, snapshot):
+    assert evaluate_data_release(live, snapshot).status is Status.PASS
+
+
+@pytest.mark.parametrize("live", ["26.09", "25.12", "26.9"])
+def test_an_older_live_release_is_not_a_new_release(live):
+    """A rollback, or a snapshot taken ahead of the API, is nothing to refresh for."""
+    result = evaluate_data_release(live, "26.12")
+    assert result.status is Status.PASS
+    assert "older than the snapshot's 26.12" in result.summary
+    assert "refresh" not in result.detail
+
+
+@pytest.mark.parametrize("live, snapshot", [("latest", "26.12"), ("26.12", "26"), ("26.x", "26.12")])
+def test_a_release_that_is_not_year_dot_month_is_unknown(live, snapshot):
+    result = evaluate_data_release(live, snapshot)
+    assert result.status is Status.UNKNOWN
+    assert "is not a year.month release" in result.detail
 
 
 @pytest.mark.parametrize(
