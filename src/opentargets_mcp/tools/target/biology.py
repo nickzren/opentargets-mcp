@@ -142,8 +142,8 @@ class TargetBiologyApi:
 
         **Returns**
         - `Dict[str, Any]`: `{"target": {"id": str, "approvedSymbol": str, "pathways": [{"pathway": str, "pathwayId": str, "topLevelTerm": str}, ...], "geneOntology": [{"aspect": str, "geneProduct": str, "evidence": str, "source": str, "term": {"id": str, "name": str}}, ...]}}`, every entry, unpaged.
-          With `compact=True`: `"pathways": {"count": int, "rows": [...]}` and `"geneOntology": {"count": int, "termCount": int, "rows": [{"aspect": str, "term": {"id": str, "name": str}}, ...]}`.
-          `count` is the number of annotations and `termCount` the number of unique terms, which is what `rows` pages through.
+          With `compact=True`: `"pathways": {"count": int, "rows": [...]}` and `"geneOntology": {"count": int, "annotationCount": int, "rows": [{"aspect": str, "term": {"id": str, "name": str}}, ...]}`.
+          `count` is the number of unique terms, which is what `rows` pages through, and `annotationCount` the number of annotations behind them.
         """
         graphql_query = """
         query TargetPathwaysAndGOTerms($ensemblId: String!, $full: Boolean!) {
@@ -188,8 +188,8 @@ class TargetBiologyApi:
                 "rows": pathways[start : start + page_size],
             }
             target["geneOntology"] = {
-                "count": len(annotations),
-                "termCount": len(terms),
+                "count": len(terms),
+                "annotationCount": len(annotations),
                 "rows": terms[start : start + page_size],
             }
         return result
