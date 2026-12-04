@@ -219,7 +219,7 @@ async def test_go_terms_compact_pages_unique_terms_and_keeps_both_totals():
     target = result["target"]
     go = target["geneOntology"]
     # 6 annotations, 4 unique (aspect, term) pairs; the one without a term is not a term.
-    assert (go["count"], go["termCount"]) == (6, 4)
+    assert (go["count"], go["annotationCount"]) == (4, 6)
     assert [(row["aspect"], row["term"]["id"]) for row in go["rows"]] == [("P", "GO:1"), ("F", "GO:2")]
     assert target["pathways"] == {"count": 3, "rows": PATHWAYS[:2]}
 
@@ -238,6 +238,27 @@ async def test_go_terms_compact_pages_reach_every_term_once():
         seen += [(row["aspect"], row["term"]["id"]) for row in result["target"]["geneOntology"]["rows"]]
 
     assert seen == [("P", "GO:1"), ("F", "GO:2"), ("C", "GO:3"), ("F", "GO:1")]
+
+
+@pytest.mark.asyncio
+async def test_go_terms_compact_count_is_the_number_of_rows_paging_can_reach():
+    """`count` follows the `{count, rows}` convention: one term annotated eleven times is one row."""
+    annotations = [_go("P", "GO:1") for _ in range(11)]
+    pages = [
+        (
+            await TargetApi().get_target_pathways_and_go_terms(
+                _Client(_annotations(PATHWAYS, annotations)),
+                TEST_TARGET_ID_EGFR,
+                compact=True,
+                page_index=page_index,
+                page_size=1,
+            )
+        )["target"]["geneOntology"]
+        for page_index in range(2)
+    ]
+
+    assert [(page["count"], page["annotationCount"]) for page in pages] == [(1, 11), (1, 11)]
+    assert [len(page["rows"]) for page in pages] == [1, 0]
 
 
 @pytest.mark.asyncio
@@ -264,7 +285,8 @@ async def test_go_terms_compact_default_page_stays_within_the_budget():
     )
 
     assert len(json.dumps(result)) < 10_000
-    assert result["target"]["geneOntology"]["termCount"] == 131
+    assert result["target"]["geneOntology"]["count"] == 131
+    assert result["target"]["geneOntology"]["annotationCount"] == 827
 
 
 # ---------------------------------------------------------------------------
@@ -321,7 +343,7 @@ async def test_live_go_terms_compact_pages_cover_the_full_annotations(client: Op
         seen += [(row["aspect"], row["term"]["id"]) for row in rows]
         page_index += 1
 
-    assert target["geneOntology"]["count"] == len(full["geneOntology"])
-    assert target["geneOntology"]["termCount"] == len(expected) == len(seen)
+    assert target["geneOntology"]["annotationCount"] == len(full["geneOntology"])
+    assert target["geneOntology"]["count"] == len(expected) == len(seen)
     assert set(seen) == expected
     assert target["pathways"]["count"] == len(full["pathways"])
