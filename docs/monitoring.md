@@ -48,10 +48,13 @@ of the published package.
 ### Data release
 
 The check compares `meta.dataVersion` from the live API with the release named in
-the first line of `tests/fixtures/schema.graphql`. A difference opens an issue that
-points at the data-release step of the release checklist in `AGENTS.md`; refreshing
-the snapshot on the default branch makes the next run pass and closes it. A lookup
-that fails is UNKNOWN, not a new release. Like every FAIL, a new release also fails
+the first line of `tests/fixtures/schema.graphql`, as year and month numbers. A newer
+live release opens an issue that points at the data-release step of the release
+checklist in `AGENTS.md`; refreshing the snapshot on the default branch makes the
+next run pass and closes it. An older live release (a rollback, or a snapshot taken
+ahead of the API) passes: there is nothing to refresh for, and the `schema` job
+reports a query the live API rejects. A lookup that fails, or a release that is not
+`year.month`, is UNKNOWN, not a new release. Like every FAIL, a new release also fails
 the monitor run until the snapshot is refreshed.
 
 ### Package health assertions

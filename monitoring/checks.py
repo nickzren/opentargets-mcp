@@ -163,6 +163,15 @@ def evaluate_registry_divergence(
     )
 
 
+def _release_number(release: str) -> Optional[tuple[int, int]]:
+    """Return (year, month) so that "27.3" and "27.03" are one release."""
+    year, _, month = release.partition(".")
+    try:
+        return int(year), int(month)
+    except ValueError:
+        return None
+
+
 def evaluate_data_release(
     live_release: Optional[str],
     snapshot_release: Optional[str],
@@ -186,9 +195,28 @@ def evaluate_data_release(
             reason or f"{which} release unavailable",
         )
 
-    if live_release == snapshot_release:
+    live, snapshot = _release_number(live_release), _release_number(snapshot_release)
+    if live is None or snapshot is None:
+        unreadable = live_release if live is None else snapshot_release
+        return CheckResult(
+            condition,
+            Status.UNKNOWN,
+            "release lookup failed",
+            f"{unreadable!r} is not a year.month release",
+        )
+
+    if live == snapshot:
         return CheckResult(
             condition, Status.PASS, f"snapshot matches the live release {live_release}"
+        )
+
+    if live < snapshot:
+        # Nothing to refresh for; a schema the live API lacks fails the schema job.
+        return CheckResult(
+            condition,
+            Status.PASS,
+            f"no newer release: the live API serves {live_release}, "
+            f"older than the snapshot's {snapshot_release}",
         )
 
     return CheckResult(
