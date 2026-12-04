@@ -78,6 +78,8 @@ Evidence results include datasource IDs and PubMed references where available. U
 
 Paged results come back as `{count, rows}`; `count` is the total, so check it before concluding something is absent. Target–disease evidence includes rows annotated on descendant diseases, and each row names the disease it was annotated on. Credible set IDs change between Open Targets releases.
 
+Three tools can return more than an agent can read for a well-studied entity: `get_target_known_drugs`, `get_drug_info` and `get_target_pathways_and_go_terms`. Pass `compact=True` for totals, with a count or one page in place of each long list.
+
 ## How it works
 
 ```mermaid
@@ -170,6 +172,8 @@ Example scripts are in [`examples/`](https://github.com/nickzren/opentargets-mcp
       client, "ENSG00000157764", tissues=["skin of body"], include_screens=True
   )
   ```
+
+- **Compact responses**: `get_target_known_drugs`, `get_drug_info` and `get_target_pathways_and_go_terms` take a new `compact` argument. It is off by default in 0.9, so existing calls are unchanged, and is planned to become the default in 1.0.
 
 ## Upgrading to 0.8
 

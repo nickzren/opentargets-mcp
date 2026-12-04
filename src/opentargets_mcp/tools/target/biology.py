@@ -148,8 +148,9 @@ class TargetBiologyApi:
         ensembl_id: str,
         page_index: int = 0,
         page_size: int = 10,
+        compact: bool = False,
     ) -> Dict[str, Any]:
-        """List pathway memberships and Gene Ontology annotations for a target.
+        """List pathway memberships and Gene Ontology annotations for a target. A well-studied gene has hundreds of GO annotations (about 100 KB), many repeating one term with different evidence; pass `compact=True` for the unique GO terms and the pathways, one page at a time with totals.
 
         **When to use**
         - Summarise functional context (Reactome pathways, GO terms) for a gene
@@ -163,11 +164,14 @@ class TargetBiologyApi:
         **Parameters**
         - `client` (`OpenTargetsClient`): GraphQL client.
         - `ensembl_id` (`str`): Target identifier.
-        - `page_index` (`int`): Reserved for future pagination (currently unused).
-        - `page_size` (`int`): Reserved parameter (API returns all entries).
+        - `page_index` (`int`): With `compact=True`, zero-based page of each list; otherwise ignored.
+        - `page_size` (`int`): With `compact=True`, rows per page of each list (default 10); otherwise ignored.
+        - `compact` (`bool`): Return unique GO terms and pathways as pages (default False).
 
         **Returns**
-        - `Dict[str, Any]`: `{"target": {"id": str, "approvedSymbol": str, "pathways": [...], "geneOntology": [...]}}`.
+        - `Dict[str, Any]`: `{"target": {"id": str, "approvedSymbol": str, "pathways": [{"pathway": str, "pathwayId": str, "topLevelTerm": str}, ...], "geneOntology": [{"aspect": str, "geneProduct": str, "evidence": str, "source": str, "term": {"id": str, "name": str}}, ...]}}`, every entry, unpaged.
+          With `compact=True`: `"pathways": {"count": int, "rows": [...]}` and `"geneOntology": {"count": int, "termCount": int, "rows": [{"aspect": str, "term": {"id": str, "name": str}}, ...]}`.
+          `count` is the number of annotations and `termCount` the number of unique terms, which is what `rows` pages through.
 
         **Errors**
         - GraphQL/network errors bubble up from the client.
@@ -180,7 +184,7 @@ class TargetBiologyApi:
         ```
         """
         graphql_query = """
-        query TargetPathwaysAndGOTerms($ensemblId: String!) {
+        query TargetPathwaysAndGOTerms($ensemblId: String!, $full: Boolean!) {
             target(ensemblId: $ensemblId) {
                 id
                 approvedSymbol
@@ -191,9 +195,9 @@ class TargetBiologyApi:
                 }
                 geneOntology {
                     aspect
-                    geneProduct
-                    evidence
-                    source
+                    geneProduct @include(if: $full)
+                    evidence @include(if: $full)
+                    source @include(if: $full)
                     term {
                          id
                          name: label
@@ -202,7 +206,31 @@ class TargetBiologyApi:
             }
         }
         """
-        return await client._query(graphql_query, {"ensemblId": ensembl_id})
+        result = await client._query(
+            graphql_query, {"ensemblId": ensembl_id, "full": not compact}
+        )
+        target = result.get("target")
+        if compact and isinstance(target, dict):
+            start = page_index * page_size
+            pathways = target.get("pathways") or []
+            annotations = target.get("geneOntology") or []
+            # One term is annotated many times, with different evidence and sources.
+            unique: Dict[Any, Any] = {}
+            for annotation in annotations:
+                term_id = (annotation.get("term") or {}).get("id")
+                if term_id:
+                    unique.setdefault((annotation.get("aspect"), term_id), annotation)
+            terms = list(unique.values())
+            target["pathways"] = {
+                "count": len(pathways),
+                "rows": pathways[start : start + page_size],
+            }
+            target["geneOntology"] = {
+                "count": len(annotations),
+                "termCount": len(terms),
+                "rows": terms[start : start + page_size],
+            }
+        return result
 
     async def get_target_homologues(
         self, client: OpenTargetsClient, ensembl_id: str
