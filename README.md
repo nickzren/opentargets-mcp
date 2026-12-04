@@ -175,6 +175,7 @@ Example scripts are in [`examples/`](https://github.com/nickzren/opentargets-mcp
 
 - **`fields`**: every data tool now accepts it, and paths are checked. A path the tool can never return is an error that names the closest valid path; before, it returned empty objects. A valid path is accepted even when the result is empty.
 - **Compact responses**: `get_target_known_drugs`, `get_drug_info` and `get_target_pathways_and_go_terms` take a new `compact` argument. It is off by default in 0.9, so existing calls are unchanged, and is planned to become the default in 1.0.
+- **`.env`**: the file is read when the command-line server starts, not when `opentargets_mcp.server` is imported. Code that imports the module and relied on that calls `dotenv.load_dotenv()` first.
 
 ## Upgrading to 0.8
 
