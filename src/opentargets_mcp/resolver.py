@@ -36,11 +36,14 @@ _VARIANT_ID_PATTERNS = (
     re.compile(r"^OTVAR_(\d+|X|Y|MT)_\d+_[0-9a-f]{32}$"),
 )
 _STUDY_ID_PATTERNS = (
-    re.compile(r"^GCST\d+$"),
+    re.compile(r"^GCST\d+(_\d+)?$"),
     re.compile(r"^FINNGEN_.+$"),
     re.compile(r"^NEALE2_.+$"),
     re.compile(r"^SAIGE_.+$"),
     re.compile(r"^IEU-[A-Za-z0-9_-]+$"),
+    re.compile(r"^UKB_PPP_.+$"),
+    # eQTL Catalogue molecular QTL studies, e.g. qts000001_qtd000008_alasoo_2018_...
+    re.compile(r"^qts\d+_qtd\d+_.+$"),
 )
 _ANY_ENTITY_ID_PATTERNS = (
     *_TARGET_ID_PATTERNS,
@@ -137,10 +140,14 @@ def _canonical_ontology_id(value: str) -> str:
 # mapIds misses `chr1:154453788:C:T`; the stored form is `1_154453788_C_T`.
 _CHR_PREFIX_PATTERN = re.compile(r"^chr", re.IGNORECASE)
 _MITO_CONTIG_PATTERN = re.compile(r"^M_")
+# gnomAD writes variants as 1-154453788-C-T.
+_HYPHEN_VARIANT_PATTERN = re.compile(r"^(chr)?\w+-\d+-[ACGT]+-[ACGT]+$", re.IGNORECASE)
 
 
 def _canonical_variant_id(value: str) -> str:
-    """Rewrite chr-prefixed or colon-separated notation (incl. chrM) to OT form."""
+    """Rewrite chr-prefixed, colon- or hyphen-separated notation (incl. chrM) to OT form."""
+    if _HYPHEN_VARIANT_PATTERN.match(value):
+        value = value.replace("-", ":")
     if ":" not in value and not _CHR_PREFIX_PATTERN.match(value):
         return value
     value = _CHR_PREFIX_PATTERN.sub("", value).replace(":", "_").upper()
