@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -26,6 +27,7 @@ from .checks import (
     EXPECTED_ASSERTIONS,
     PACKAGE_NAME,
     Observation,
+    evaluate_data_release,
     evaluate_package_health,
     evaluate_registry_divergence,
 )
@@ -36,6 +38,9 @@ PYPI_JSON = "https://pypi.org/pypi/opentargets-mcp/json"
 REGISTRY_SEARCH = (
     "https://registry.modelcontextprotocol.io/v0/servers?search=opentargets&limit=50"
 )
+OPEN_TARGETS_API = "https://api.platform.opentargets.org/graphql"
+# Its first line records the release it was taken from, e.g. "... data 26.12".
+SCHEMA_SNAPSHOT = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "schema.graphql"
 SERVER_NAME = "io.github.nickzren/opentargets"
 LABEL = "monitoring"
 OWNER = "nickzren"
@@ -225,6 +230,33 @@ def fetch_registry() -> tuple[Optional[str], Optional[str], Optional[str]]:
     except Exception as exc:  # noqa: BLE001 - reason is reported, not swallowed
         return None, None, f"registry lookup failed: {type(exc).__name__}: {exc}"
     return None, None, f"registry has no latest entry for {SERVER_NAME}"
+
+
+def fetch_live_release() -> tuple[Optional[str], Optional[str]]:
+    """Return (data release such as "26.12", failure_reason) from the live API."""
+    try:
+        request = urllib.request.Request(
+            OPEN_TARGETS_API,
+            data=json.dumps({"query": "{ meta { dataVersion { year month } } }"}).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(request, timeout=60) as response:
+            version = json.loads(response.read())["data"]["meta"]["dataVersion"]
+        return f"{version['year']}.{version['month']}", None
+    except Exception as exc:  # noqa: BLE001 - reason is reported, not swallowed
+        return None, f"Open Targets API lookup failed: {type(exc).__name__}: {exc}"
+
+
+def read_snapshot_release() -> tuple[Optional[str], Optional[str]]:
+    """Return (data release, failure_reason) from the schema snapshot's header."""
+    try:
+        header = SCHEMA_SNAPSHOT.read_text().splitlines()[0]
+    except Exception as exc:  # noqa: BLE001 - reason is reported, not swallowed
+        return None, f"schema snapshot unreadable: {type(exc).__name__}: {exc}"
+    match = re.search(r"data (\d+\.\d+)", header)
+    if match is None:
+        return None, f"schema snapshot header names no data release: {header!r}"
+    return match.group(1), None
 
 
 def run_package_probe(
@@ -661,6 +693,8 @@ def main(argv=None) -> int:
 
     pypi_version, pypi_published, pypi_reason = fetch_pypi()
     registry_version, registry_package, registry_reason = fetch_registry()
+    live_release, live_reason = fetch_live_release()
+    snapshot_release, snapshot_reason = read_snapshot_release()
 
     results = [
         evaluate_registry_divergence(
@@ -672,6 +706,9 @@ def main(argv=None) -> int:
             reason=pypi_reason or registry_reason,
         ),
         check_package_health(pypi_version, pypi_reason, delay=args.retry_delay),
+        evaluate_data_release(
+            live_release, snapshot_release, reason=live_reason or snapshot_reason
+        ),
     ]
 
     proposed = []

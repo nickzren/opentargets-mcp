@@ -161,3 +161,40 @@ def evaluate_registry_divergence(
         f"registry advertises {shown}, PyPI has {pypi_version}",
         "discovery through the MCP registry points at the wrong version",
     )
+
+
+def evaluate_data_release(
+    live_release: Optional[str],
+    snapshot_release: Optional[str],
+    *,
+    reason: Optional[str] = None,
+) -> CheckResult:
+    """Compare the live Open Targets data release with the one the repository was refreshed for.
+
+    A new release can rename or remove fields. The schema job catches a query
+    that stops validating; this catches the release itself, so the refresh
+    steps are prompted rather than remembered.
+    """
+    condition = "data-release"
+
+    if live_release is None or snapshot_release is None:
+        which = "live API" if live_release is None else "schema snapshot"
+        return CheckResult(
+            condition,
+            Status.UNKNOWN,
+            "release lookup failed",
+            reason or f"{which} release unavailable",
+        )
+
+    if live_release == snapshot_release:
+        return CheckResult(
+            condition, Status.PASS, f"snapshot matches the live release {live_release}"
+        )
+
+    return CheckResult(
+        condition,
+        Status.FAIL,
+        f"Open Targets {live_release} is live; the repository was refreshed for {snapshot_release}",
+        "follow the data-release step of the release checklist in AGENTS.md: refresh the "
+        "schema snapshot, the fields paths and the recorded response sizes",
+    )

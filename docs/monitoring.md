@@ -37,11 +37,22 @@ failure either.
 |---|---|---|
 | `package-health` | Expected behaviour failed in the monitored environment | Whether the cause is the package, upstream, or the runner |
 | `registry-divergence` | Publication is out of sync beyond the grace period | That prolonged divergence is impossible — that depends on response |
+| `data-release` | Open Targets has published a data release newer than the one the schema snapshot was taken from | That anything is broken — the `schema` job reports a query that stops validating |
 | `release-lag` *(phase two)* | A release decision needs attention | That a bug fix is waiting to ship |
 
-Phase one implements the first two. Release lag is advisory and follows; its low
-implementation cost does not make it the strongest protection for users of the
-published package.
+Phase one implements the first two, and `data-release` followed with Open Targets
+26.12, whose new API broke 40 of 62 queries. Release lag is advisory and follows;
+its low implementation cost does not make it the strongest protection for users
+of the published package.
+
+### Data release
+
+The check compares `meta.dataVersion` from the live API with the release named in
+the first line of `tests/fixtures/schema.graphql`. A difference opens an issue that
+points at the data-release step of the release checklist in `AGENTS.md`; refreshing
+the snapshot on the default branch makes the next run pass and closes it. A lookup
+that fails is UNKNOWN, not a new release. Like every FAIL, a new release also fails
+the monitor run until the snapshot is refreshed.
 
 ### Package health assertions
 

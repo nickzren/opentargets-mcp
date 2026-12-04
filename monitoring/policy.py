@@ -17,6 +17,7 @@ ACK_WINDOWS = {
     "package-health": timedelta(hours=48),
     "registry-divergence": timedelta(hours=48),
     "release-lag": timedelta(days=30),
+    "data-release": timedelta(days=7),
 }
 
 DEFAULT_ACK_WINDOW = timedelta(hours=48)
