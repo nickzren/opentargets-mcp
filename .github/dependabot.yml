@@ -1,0 +1,24 @@
+version: 2
+updates:
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    # The lockfile pins CI and local installs only. The ranges in
+    # pyproject.toml decide what users install, so they are not changed here.
+    versioning-strategy: "lockfile-only"
+    # Transitive dependencies too: most of the lockfile is not declared in
+    # pyproject.toml.
+    allow:
+      - dependency-type: "all"
+    groups:
+      uv:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      github-actions:
+        update-types: ["minor", "patch"]
