@@ -31,7 +31,7 @@ Prefer over other servers when the question needs **scored target–disease evid
 
 ## Pitfalls
 - **Strict ID resolution**: unresolved names raise; ambiguous names raise an error listing candidates.
-- **Token cost**: omitting `fields` returns the full GraphQL shape — easy to blow context.
+- **Token cost**: omitting `fields` returns the full GraphQL shape — easy to blow context. `get_target_depmap_essentiality` returns a per-tissue summary; ask for `include_screens` with `tissues` only when the cell lines are needed.
 - **Evidence scope**: target–disease evidence includes rows annotated on descendant diseases; each row's `disease` is the term it was annotated on. Only `get_target_disease_biomarkers` can exclude them.
 - **Credible set IDs** change between Open Targets releases; re-fetch them from a study or variant instead of storing them.
 - **Query complexity**: upstream rejects large nested pages (about 500 rows × 50 nested rows) with "Query is too complex."
