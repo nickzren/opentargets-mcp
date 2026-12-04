@@ -55,11 +55,10 @@ dev = [
     "mcp",
     "pytest",
     "pytest-asyncio",
-    "black",
-    # Bounded: uv.lock is gitignored, so CI resolves dev tools fresh on every
-    # run. An unpinned ruff silently adopted new default rules between the
-    # last push to main (2026-05-15) and this one, failing CI on pre-existing
-    # code. [tool.ruff.lint] now pins the rule set; the bound remains because
-    # minor releases may still change stable rules. 0.11.13 and 0.16 both pass.
+    # Bounded: an unpinned ruff once adopted new default rules and failed CI on
+    # unchanged code. CI now installs the committed uv.lock, and
+    # [tool.ruff.lint] pins the rule set; the bound stays for the daily
+    # latest-dependencies run, because minor releases may still change stable
+    # rules. 0.11.13 and 0.16 both pass.
     "ruff>=0.11.13,<0.17",
 ]

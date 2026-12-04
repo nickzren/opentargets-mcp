@@ -77,7 +77,34 @@ jobs:
         run: uv python install 3.12
 
       - name: Install dependencies
-        run: uv sync --extra dev
+        run: uv sync --extra dev --locked
 
       - name: Validate queries against the live API schema
         run: uv run pytest tests/test_query_schema.py -v -m live
+
+  # CI installs the committed lockfile, but `uvx opentargets-mcp` gives every
+  # user the newest dependencies the package allows. A dependency release that
+  # breaks the package fails this run.
+  latest-dependencies:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      UV_PYTHON: "3.12"
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
+
+      - name: Set up Python 3.12
+        run: uv python install 3.12
+
+      - name: Install the newest allowed dependencies
+        run: uv sync --extra dev --upgrade
+
+      - name: Lint
+        run: uv run ruff check src tests
+
+      - name: Run offline tests
+        run: uv run pytest tests/ -v -m "not live"

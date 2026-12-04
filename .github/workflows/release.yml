@@ -36,7 +36,7 @@ jobs:
         run: uv python install ${{ matrix.python-version }}
 
       - name: Install dependencies
-        run: uv sync --extra dev
+        run: uv sync --extra dev --locked
 
       - name: Lint
         run: uv run ruff check src tests
@@ -62,7 +62,7 @@ jobs:
         run: uv python install 3.12
 
       - name: Install dependencies
-        run: uv sync --extra dev
+        run: uv sync --extra dev --locked
 
       - name: Validate queries against the live API schema
         run: uv run pytest tests/test_query_schema.py -v -m live
@@ -85,7 +85,7 @@ jobs:
         run: uv python install 3.12
 
       - name: Install dependencies
-        run: uv sync --extra dev
+        run: uv sync --extra dev --locked
 
       - name: Check the tag matches the package version
         run: test "${GITHUB_REF_NAME#v}" = "$(uv version --short)"
