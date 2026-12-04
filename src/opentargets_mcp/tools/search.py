@@ -208,7 +208,7 @@ class SearchApi:
         choices = {}
         for hit in candidates_result["search"]["hits"]:
             name = hit.get("name")
-            symbol = hit.get("object", {}).get("approvedSymbol")
+            symbol = (hit.get("object") or {}).get("approvedSymbol")
             if name and name not in choices:
                 choices[name] = {"id": hit["id"], "entity": hit["entity"]}
             if symbol and symbol not in choices:

@@ -210,3 +210,43 @@ async def test_drug_similar_entities_returns_null_drug_for_unknown_id():
         _FakeClient({"drug": None}), "CHEMBL999999999"
     )
     assert result == {"drug": None}
+
+
+NO_MECHANISM_DRUG = "CHEMBL416"  # methoxsalen: no mechanism recorded in Open Targets 26.12
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tool", ["get_drug_info", "get_drug_linked_targets"])
+async def test_drug_without_a_mechanism_record_keeps_its_profile(tool):
+    """Upstream returns `mechanismsOfAction: null` for about a quarter of known drugs."""
+    response = {"drug": {"id": "CHEMBL1", "name": "X", "mechanismsOfAction": None}}
+
+    result = await getattr(DrugApi(), tool)(_FakeClient(response), "CHEMBL1")
+
+    drug = result["drug"]
+    assert (drug["id"], drug["name"]) == ("CHEMBL1", "X")
+    # No record is not the same as zero targets.
+    assert drug["mechanismsOfAction"] is None
+    assert drug["linkedTargets"] is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tool", ["get_drug_info", "get_drug_linked_targets"])
+async def test_drug_with_an_empty_mechanism_list_has_zero_linked_targets(tool):
+    response = {"drug": {"id": "CHEMBL1", "name": "X", "mechanismsOfAction": {"rows": []}}}
+
+    result = await getattr(DrugApi(), tool)(_FakeClient(response), "CHEMBL1")
+
+    assert result["drug"]["linkedTargets"] == {"count": 0, "rows": []}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tool", ["get_drug_info", "get_drug_linked_targets"])
+async def test_live_drug_without_a_mechanism_does_not_fail(client: OpenTargetsClient, tool):
+    """Open Targets may curate a mechanism for this drug later; the tool must answer either way."""
+    result = await getattr(DrugApi(), tool)(client, NO_MECHANISM_DRUG)
+
+    drug = result["drug"]
+    assert drug["id"] == NO_MECHANISM_DRUG
+    assert drug["name"] == "METHOXSALEN"
+    assert "linkedTargets" in drug

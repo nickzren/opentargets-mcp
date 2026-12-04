@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Optional
 from ...queries import OpenTargetsClient
 from ...utils import (
     add_legacy_drug_fields,
-    flatten_mechanism_targets,
+    linked_targets,
     select_fields,
 )
 
@@ -39,6 +39,7 @@ class DrugIdentityApi:
         **Returns**
         - `Dict[str, Any]`: `{ "drug": {"id": str, "name": str, "drugType": str, "isApproved": bool, "drugWarnings": {"count": int, "rows": [...]}, "mechanismsOfAction": {...}, "indications": {...}, "linkedTargets": {...}, ...} }`.
           Each mechanism's `curation` is `manual` (ChEMBL) or `electronic` (inferred upstream from trials and literature).
+          `mechanismsOfAction` and `linkedTargets` are `null` when Open Targets records no mechanism for the drug.
           `indications.count` is the upstream total; `rows` holds the first 500, most advanced stage first
           (page through `get_drug_linked_diseases`). Indication rows carry `clinicalReportCount` instead of
           the report list; use `graphql_query` for full clinical reports.
@@ -108,12 +109,8 @@ class DrugIdentityApi:
         drug = result.get("drug")
         if isinstance(drug, dict):
             add_legacy_drug_fields(drug)
-            targets = flatten_mechanism_targets(
-                drug.get("mechanismsOfAction", {}).get("rows", [])
-            )
             drug.setdefault(
-                "linkedTargets",
-                {"count": len(targets), "rows": targets},
+                "linkedTargets", linked_targets(drug.get("mechanismsOfAction"))
             )
         return select_fields(result, fields)
 

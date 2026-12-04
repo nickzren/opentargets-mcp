@@ -9,7 +9,7 @@ from ...utils import (
     add_legacy_drug_fields,
     build_literature_variables,
     filter_none_values,
-    flatten_mechanism_targets,
+    linked_targets,
     select_fields,
     validate_required_int,
 )
@@ -113,7 +113,7 @@ class DrugAssociationsApi:
         chembl_id: str,
         fields: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
-        """Return targets linked to a drug via mechanism-of-action data.
+        """Return targets linked to a drug via mechanism-of-action data. `linkedTargets` is `null` when Open Targets records no mechanism for the drug.
 
         **When to use**
         - Explore which proteins a therapeutic acts upon
@@ -171,14 +171,9 @@ class DrugAssociationsApi:
         result = await client._query(graphql_query, {"chemblId": chembl_id})
         drug = result.get("drug")
         if isinstance(drug, dict):
-            targets = flatten_mechanism_targets(
-                drug.get("mechanismsOfAction", {}).get("rows", []),
-                copy_mechanism_fields=True,
+            drug["linkedTargets"] = linked_targets(
+                drug.get("mechanismsOfAction"), copy_mechanism_fields=True
             )
-            drug["linkedTargets"] = {
-                "count": len(targets),
-                "rows": targets,
-            }
         return select_fields(result, fields)
 
     async def get_drug_literature_occurrences(
