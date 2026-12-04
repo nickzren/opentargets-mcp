@@ -109,7 +109,8 @@ def _synthesize(schema, query, variables, pick):
         return SCALARS.get(get_named_type(type_).name, "x")
 
     def included(selection):
-        for directive in selection.directives:
+        # graphql-core 3.3 gives None, not an empty tuple, for a field without directives.
+        for directive in selection.directives or ():
             condition = directive.arguments[0].value
             flag = variables[condition.name.value] if isinstance(condition, VariableNode) else condition.value
             if flag != (directive.name.value == "include"):
