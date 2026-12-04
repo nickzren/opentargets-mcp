@@ -6,7 +6,7 @@ data. These check what an agent relies on instead:
 * every key a tool returns is a valid `fields` path for it;
 * a paged tool returns the page asked for, distinct pages and a stable total;
 * an unknown entity is answered with null, not an error;
-* a default response is populated.
+* a default response is populated: no root is empty, and an entity keeps its ID.
 
 The size of each default response is recorded per data release. A live size far
 from the recorded one is reported as a warning, not a failure: upstream adds and
@@ -101,6 +101,64 @@ def _usual_size(recorded):
     return recorded // 4, max(2 * recorded, recorded + 20_000)
 
 
+def _has_value(value):
+    """True when a response subtree holds at least one value, however deep."""
+    if isinstance(value, dict):
+        return any(_has_value(item) for item in value.values())
+    if isinstance(value, list):
+        return any(_has_value(item) for item in value)
+    return value is not None
+
+
+def _check_populated(name, result):
+    """Fail when a response for a well-known entity has lost its content.
+
+    An empty nested list is a legitimate answer; an entity without its ID, or a
+    root with no value anywhere below it, is not.
+    """
+    assert result, f"{name} returned nothing for a well-known entity"
+    for root, value in result.items():
+        assert _has_value(value), f"{name} returned an empty `{root}` for a well-known entity"
+        if f"{root}.id" in field_paths()[name]:
+            rows = value if isinstance(value, list) else [value]
+            assert all(isinstance(row, dict) and row.get("id") for row in rows), (
+                f"{name} returned `{root}` without its id"
+            )
+
+
+@pytest.mark.parametrize(
+    "name, result",
+    [
+        ("get_target_tractability", {}),
+        ("get_target_tractability", {"target": None}),
+        ("get_target_tractability", {"target": {}}),
+        ("get_target_tractability", {"target": {"tractability": []}}),
+        ("get_target_tractability", {"target": {"id": None, "approvedSymbol": "BRAF"}}),
+        ("get_target_known_drugs", {"target": {"knownDrugs": None}}),
+        ("get_target_known_drugs", {"target": {"knownDrugs": {"rows": []}}}),
+        ("get_targets_batch", {"targets": []}),
+        ("get_targets_batch", {"targets": [{"id": "ENSG00000157764"}, {"approvedSymbol": "EGFR"}]}),
+        ("get_targets_batch", {"targets": [{"id": "ENSG00000157764"}, None]}),
+    ],
+)
+def test_a_response_that_lost_its_content_is_not_populated(name, result):
+    with pytest.raises(AssertionError):
+        _check_populated(name, result)
+
+
+@pytest.mark.parametrize(
+    "name, result",
+    [
+        # Empty nested lists are legitimate answers.
+        ("get_target_tractability", {"target": {"id": "ENSG00000157764", "tractability": []}}),
+        ("get_target_known_drugs", {"target": {"knownDrugs": {"count": 0, "rows": []}}}),
+        ("get_targets_batch", {"targets": [{"id": "ENSG00000157764", "synonyms": []}]}),
+    ],
+)
+def test_an_entity_with_empty_nested_lists_is_populated(name, result):
+    _check_populated(name, result)
+
+
 def test_every_tool_has_a_recorded_size():
     assert set(json.loads(SIZES.read_text())["sizes"]) == set(TOOLS)
 
@@ -110,9 +168,7 @@ def test_every_tool_has_a_recorded_size():
 async def test_live_default_response_is_populated_with_known_keys(client: OpenTargetsClient, name):
     result = await TOOLS[name](client, **await _arguments(client, name))
 
-    assert result and all(value is not None for value in result.values()), (
-        f"{name} returned nothing for a well-known entity"
-    )
+    _check_populated(name, result)
     unknown = sorted(set(_key_paths(result)) - field_paths()[name])
     assert not unknown, f"{name} returned keys that `fields` would reject: {unknown[:5]}"
 
