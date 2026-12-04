@@ -43,6 +43,9 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+opentargets_mcp = ["field_paths.json"]
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 markers = ["live: calls the Open Targets API (any test using the `client` fixture)"]

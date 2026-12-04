@@ -38,10 +38,13 @@ def test_wrapper_keeps_signature_and_leaves_method_annotations_alone():
     method = MetaApi().map_ids
     wrapper = server_module._make_tool_wrapper(method)
 
-    assert list(inspect.signature(wrapper).parameters) == list(
-        inspect.signature(method).parameters
-    )[1:]
+    # The wrapper drops `client` and adds `fields` to a tool written without it.
+    assert list(inspect.signature(wrapper).parameters) == [
+        *list(inspect.signature(method).parameters)[1:],
+        "fields",
+    ]
     assert method.__annotations__["entity_names"] == Optional[List[str]]
+    assert "fields" not in method.__annotations__
 
 
 @pytest.mark.asyncio

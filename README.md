@@ -72,7 +72,7 @@ Use names or IDs: gene symbols, disease and drug names, rsIDs, or Ensembl, MONDO
 | Workflow | `get_drug_repurposing_candidates` |
 | Raw GraphQL | `graphql_query`, `graphql_schema` |
 
-Many tools accept `fields` (dot-paths such as `["target.approvedSymbol"]`) to return only what you need. For anything the curated tools don't cover, use `graphql_query`; `graphql_schema` lists the schema's types, and returns the definitions of the ones you name.
+Every data tool accepts `fields` (dot-paths such as `["target.approvedSymbol"]`) to return only what you need; a path the tool cannot return is rejected with the valid ones. For anything the curated tools don't cover, use `graphql_query`; `graphql_schema` lists the schema's types, and returns the definitions of the ones you name.
 
 Evidence results include datasource IDs and PubMed references where available. Use `get_api_metadata` to record the Open Targets API and data release with your analysis. `clinicalReportCount` counts report records, not unique trials; use `graphql_query` for full reports.
 
@@ -173,6 +173,7 @@ Example scripts are in [`examples/`](https://github.com/nickzren/opentargets-mcp
   )
   ```
 
+- **`fields`**: every data tool now accepts it, and paths are checked. A path the tool can never return is an error that names the closest valid path; before, it returned empty objects. A valid path is accepted even when the result is empty.
 - **Compact responses**: `get_target_known_drugs`, `get_drug_info` and `get_target_pathways_and_go_terms` take a new `compact` argument. It is off by default in 0.9, so existing calls are unchanged, and is planned to become the default in 1.0.
 
 ## Upgrading to 0.8

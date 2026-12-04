@@ -10,7 +10,7 @@ import inspect
 import logging
 import os
 from contextlib import asynccontextmanager
-from typing import Annotated, Any, Callable, Optional, get_type_hints
+from typing import Annotated, Any, Callable, List, Optional, get_type_hints
 
 from dotenv import load_dotenv
 from fastmcp import FastMCP
@@ -35,7 +35,13 @@ from .tools.target import TargetApi
 from .tools.variant import VariantApi
 from .tools.workflows import WorkflowApi
 from .resolver import resolve_params
-from .utils import MAX_PAGE_SIZE, validate_required_int
+from .utils import (
+    MAX_PAGE_SIZE,
+    field_paths,
+    select_fields,
+    validate_field_paths,
+    validate_required_int,
+)
 
 __all__ = [
     "mcp",
@@ -106,8 +112,9 @@ mcp = FastMCP(
         "7) Use graphql_query only if no curated tool fits.\n"
         "\n"
         "Common conventions:\n"
-        "- Tools that accept `fields` trim payloads to dot-paths from the response root key "
-        "(e.g., [\"target.approvedSymbol\"]).\n"
+        "- Every data tool accepts `fields` to trim the payload to dot-paths from the response "
+        "root key (e.g., [\"target.approvedSymbol\"]); an unknown path is rejected with the "
+        "valid ones.\n"
         "- Paging: tools take `page_index` >= 0 and `page_size` in [1, 500]; similar-entity "
         "tools take `size` in the same range. Paged fields come back as `{count, rows}`.\n"
         "- Check `count`, not just `rows`, before concluding something is absent.\n"
@@ -192,11 +199,17 @@ _PARAM_DESCRIPTION_OVERRIDES = {
 def _make_tool_wrapper(method: Callable[..., Any]) -> Callable[..., Any]:
     """Wrap an API coroutine so the shared client is injected automatically."""
     signature = inspect.signature(method)
+    known_paths = field_paths().get(method.__name__)
+    # Tools written without a `fields` argument get one here.
+    adds_fields = known_paths is not None and "fields" not in signature.parameters
 
     @functools.wraps(method)
     async def wrapper(**kwargs: Any) -> Any:
         client = get_client()
         try:
+            fields = kwargs.pop("fields", None) if adds_fields else kwargs.get("fields")
+            if fields and known_paths is not None:
+                validate_field_paths(fields, known_paths)
             resolved = await resolve_params(client, kwargs)
             if "page_index" in resolved:
                 validate_required_int(resolved["page_index"], "page_index", minimum=0)
@@ -207,7 +220,8 @@ def _make_tool_wrapper(method: Callable[..., Any]) -> Callable[..., Any]:
                     minimum=1,
                     maximum=MAX_PAGE_SIZE,
                 )
-            return await method(client, **resolved)
+            result = await method(client, **resolved)
+            return select_fields(result, fields) if adds_fields else result
         except UpstreamQueryError as exc:
             # Actionable upstream detail (e.g. a field renamed by a data
             # release) must reach the caller despite mask_error_details.
@@ -219,21 +233,33 @@ def _make_tool_wrapper(method: Callable[..., Any]) -> Callable[..., Any]:
             # Transport failures are transient; say so instead of a masked error.
             raise ToolError(f"Open Targets API unreachable: {exc}; retry later") from exc
 
-    params = list(signature.parameters.values())[1:]
-    wrapper.__signature__ = signature.replace(parameters=params)  # type: ignore[attr-defined]
-    # A new dict: functools.wraps shares the method's own __annotations__.
+    hints = get_type_hints(method)
+    if adds_fields:
+        hints["fields"] = Optional[List[str]]
     descriptions = {
         name: _PARAM_DESCRIPTION_OVERRIDES.get(
             (method.__name__, name), _PARAM_DESCRIPTIONS.get(name)
         )
-        for name in signature.parameters
+        for name in hints
     }
+    # A new dict: functools.wraps shares the method's own __annotations__.
     wrapper.__annotations__ = {
         name: Annotated[hint, Field(description=descriptions[name])]
         if descriptions.get(name)
         else hint
-        for name, hint in get_type_hints(method).items()
+        for name, hint in hints.items()
     }
+    params = list(signature.parameters.values())[1:]
+    if adds_fields:
+        params.append(
+            inspect.Parameter(
+                "fields",
+                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                default=None,
+                annotation=wrapper.__annotations__["fields"],
+            )
+        )
+    wrapper.__signature__ = signature.replace(parameters=params)  # type: ignore[attr-defined]
 
     # Preserve the original method docstring for tooling and auto-generated metadata.
     wrapper.__doc__ = inspect.getdoc(method)
