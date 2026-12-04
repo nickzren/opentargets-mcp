@@ -36,7 +36,7 @@ Prefer over other servers when the question needs **scored target–disease evid
 - **Credible set IDs** change between Open Targets releases; re-fetch them from a study or variant instead of storing them.
 - **Query complexity**: upstream rejects large nested pages (about 500 rows × 50 nested rows) with "Query is too complex."
 - **Rate limits**: `OPEN_TARGETS_RATE_LIMIT_RPS` throttles incoming MCP requests, not upstream Open Targets requests; one tool call can issue many upstream requests (at most 20 concurrent).
-- Variant IDs resolve automatically: canonical OT IDs (e.g. `1_55039839_C_T`), rsIDs and `chr`/colon notation. An rsID with several alleles raises an error listing them.
+- Variant IDs resolve automatically: canonical OT IDs (e.g. `1_55039839_C_T`), rsIDs and `chr`, colon or hyphen (gnomAD) notation. An rsID with several alleles raises an error listing them.
 
 ## Source layout
 - `src/opentargets_mcp/server.py` — FastMCP entrypoint and tool registration

@@ -154,8 +154,9 @@ def _extract_tool_description(method: Callable[..., Any]) -> str | None:
 # that mean the same thing in every tool belong here.
 _PARAM_DESCRIPTIONS = {
     "efo_id": "MONDO/EFO/HP/Orphanet/DOID ID (MONDO_0005148 or MONDO:0005148) or disease name.",
-    "variant_id": "Variant ID like 1_154453788_C_T, an rsID, or chr-prefixed/colon notation.",
-    "variant_ids": "One variant: an ID like 1_154453788_C_T, an rsID, or chr-prefixed/colon notation.",
+    "variant_id": "Variant ID like 1_154453788_C_T, an rsID, or chr-prefixed, colon or hyphen notation.",
+    "variant_ids": "One variant: an ID like 1_154453788_C_T, an rsID, or chr-prefixed, colon or "
+    "hyphen notation.",
     "fields": 'Dot-paths to keep, from the response root key, e.g. ["target.approvedSymbol"].',
     "entity_names": 'Entity types to include, e.g. ["target", "disease", "drug"].',
     "additional_entity_ids": "Extra target/disease/drug IDs or names to combine with the main entity.",

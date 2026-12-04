@@ -66,6 +66,48 @@ async def test_variant_colon_notation_is_normalized_locally():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("value", ["1-154453788-C-T", "chr1-154453788-c-t"])
+async def test_variant_hyphen_notation_is_normalized_locally(value):
+    """gnomAD writes variants with hyphens; `mapIds` does not resolve that form."""
+    assert await resolve_param(_NoQueryClient(), "variant_id", value) == "1_154453788_C_T"
+
+
+@pytest.mark.asyncio
+async def test_hyphenated_names_are_not_mistaken_for_variants():
+    captured = {}
+
+    class _RecordingClient:
+        async def _query(self, _query, variables=None):
+            captured.update(variables or {})
+            return {
+                "mapIds": {
+                    "mappings": [
+                        {"term": "non-small cell lung carcinoma", "hits": [{"id": "MONDO_0005233", "score": 1.0}]}
+                    ]
+                }
+            }
+
+    result = await resolve_param(_RecordingClient(), "efo_id", "non-small cell lung carcinoma")
+    assert captured["queryTerms"] == ["non-small cell lung carcinoma"]
+    assert result == "MONDO_0005233"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "study_id",
+    [
+        "qts000001_qtd000008_alasoo_2018_tx_macrophage_ifng_enst00000344086",
+        "UKB_PPP_EUR_ANGPTL3_Q9Y5C1_OID20407_v1",
+        "GCST000189_23",
+        "FINNGEN_MULTIOME_V1_ge_l1_Mono_ENSG00000160712",
+    ],
+)
+async def test_study_ids_from_open_targets_26_12_need_no_lookup(study_id):
+    """Each used to cost a `mapIds` request before the tool's own query."""
+    assert await resolve_param(_NoQueryClient(), "study_id", study_id) == study_id
+
+
+@pytest.mark.asyncio
 async def test_unknown_prefix_is_not_rewritten():
     """An unrecognized prefix must still go through normal resolution."""
     captured = {}
