@@ -272,23 +272,6 @@ register_all_api_methods()
 
 
 # ---------------------------------------------------------------------------
-# Deprecated module-level guidance
-# ---------------------------------------------------------------------------
-
-
-def __getattr__(name: str) -> Any:  # pragma: no cover - guidance only
-    if name == "ALL_TOOLS":
-        raise AttributeError(
-            "ALL_TOOLS has been removed in v0.2.0. Use FastMCP list_tools instead."
-        )
-    if name == "API_CLASS_MAP":
-        raise AttributeError(
-            "API_CLASS_MAP has been removed in v0.2.0. Tool dispatch is handled by FastMCP."
-        )
-    raise AttributeError(name)
-
-
-# ---------------------------------------------------------------------------
 # Discovery endpoint for HTTP/SSE transports
 # ---------------------------------------------------------------------------
 
