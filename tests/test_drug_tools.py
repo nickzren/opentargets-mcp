@@ -1,11 +1,10 @@
 # tests/test_drug_tools.py
-import pathlib
-
 import pytest
 from opentargets_mcp.queries import OpenTargetsClient
 from opentargets_mcp.tools.drug import DrugApi
 from opentargets_mcp.tools.target import TargetApi
 from .conftest import (
+    REPO_ROOT,
     TEST_DRUG_ID_VEMURAFENIB,
     TEST_DRUG_ID_OSIMERTINIB,
     TEST_TARGET_ID_EGFR,
@@ -162,7 +161,7 @@ class _FakeClient:
 )
 def test_similar_entities_queries_select_every_entity_type(module_path, query_name):
     """Without a fragment, objects of that type come back as a bare `__typename`."""
-    source = pathlib.Path(module_path).read_text()
+    source = (REPO_ROOT / module_path).read_text()
     body = source.split(f"query {query_name}", 1)[1].split('"""', 1)[0]
     for entity_type in ("Target", "Disease", "Drug"):
         assert f"... on {entity_type} {{" in body, f"{query_name} lacks {entity_type}"

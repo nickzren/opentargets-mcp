@@ -14,6 +14,8 @@ from monitoring import cli
 from monitoring.checks import EXPECTED_ASSERTIONS, Observation, evaluate_package_health
 from monitoring.model import Action, ActionKind, CheckResult, IssueSnapshot, Status
 
+from .conftest import REPO_ROOT
+
 NOW = datetime(2026, 9, 21, 12, 0, tzinfo=timezone.utc)
 
 
@@ -458,9 +460,7 @@ def test_count_assertion_uses_a_small_page():
 
 def test_workflow_serialises_reconciliation():
     """Lookup and create are separate steps; overlapping runs must queue."""
-    import pathlib
-
-    workflow = pathlib.Path(".github/workflows/monitor.yml").read_text()
+    workflow = (REPO_ROOT / ".github/workflows/monitor.yml").read_text()
     assert "concurrency:" in workflow
     assert "cancel-in-progress: false" in workflow, (
         "cancelling mid-write could leave an issue created but unrecorded"
