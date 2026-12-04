@@ -1,0 +1,196 @@
+"""Live contracts every data tool keeps, checked tool by tool.
+
+A test that only finds a key in the response passes on empty or truncated
+data. These check what an agent relies on instead:
+
+* every key a tool returns is a valid `fields` path for it;
+* a paged tool returns the page asked for, distinct pages and a stable total;
+* an unknown entity is answered with null, not an error;
+* a default response is populated, and its size stays near the size recorded
+  for the data release.
+
+Refresh the recorded sizes after an Open Targets data release with
+`uv run python -m tests.test_tool_contracts`.
+"""
+
+import asyncio
+import inspect
+import json
+import pathlib
+
+import pytest
+
+from opentargets_mcp.exceptions import ValidationError
+from opentargets_mcp.queries import OpenTargetsClient
+from opentargets_mcp.tools import StudyApi
+from opentargets_mcp.utils import field_paths
+
+from .test_field_paths import _key_paths, _tools
+
+SIZES = pathlib.Path(__file__).parent / "fixtures" / "response_sizes.json"
+TOOLS = dict(_tools())
+
+BRAF, MELANOMA, VEMURAFENIB = "ENSG00000157764", "MONDO_0005105", "CHEMBL1229517"
+VARIANT, STUDY = "1_154453788_C_T", "GCST90002357"
+ARGUMENTS = {
+    "ensembl_id": BRAF,
+    "efo_id": MELANOMA,
+    "chembl_id": VEMURAFENIB,
+    "variant_id": VARIANT,
+    "study_id": STUDY,
+    "entity_id": BRAF,
+    "disease_ids": [MELANOMA],
+    "ensembl_ids": [BRAF, "ENSG00000146648"],
+    "efo_ids": [MELANOMA, "MONDO_0004979"],
+    "chembl_ids": [VEMURAFENIB, "CHEMBL25"],
+    "query_terms": ["BRAF", "melanoma"],
+    "query_string": "BRAF",
+}
+# Arguments a tool needs beyond its required ones to give a meaningful answer.
+EXTRA = {
+    "get_credible_sets": {"variant_ids": [VARIANT]},
+    # Paging applies to this tool only in compact form.
+    "get_target_pathways_and_go_terms": {"compact": True},
+}
+UNKNOWN = {
+    "ensembl_id": "ENSG00000000000",
+    "efo_id": "MONDO_9999999",
+    "chembl_id": "CHEMBL999999999",
+    "variant_id": "1_1_A_T",
+    "study_id": "GCST99999999",
+    "credible_set_id": "0" * 32,
+    "entity_id": "ENSG00000000000",
+}
+_credible_set_id = None
+
+
+async def _arguments(client, name):
+    global _credible_set_id
+    kwargs = dict(EXTRA.get(name, {}))
+    for parameter in list(inspect.signature(TOOLS[name]).parameters.values())[1:]:
+        if parameter.default is not inspect.Parameter.empty or parameter.name in kwargs:
+            continue
+        if parameter.name == "credible_set_id":
+            if _credible_set_id is None:
+                sets = await StudyApi().get_study_credible_sets(client, STUDY, page_size=1)
+                _credible_set_id = sets["study"]["credibleSets"]["rows"][0]["credibleSetId"]
+            kwargs[parameter.name] = _credible_set_id
+        else:
+            kwargs[parameter.name] = ARGUMENTS[parameter.name]
+    return kwargs
+
+
+def _first_page(value):
+    """Return the shallowest `{count, rows}` or `{total, hits}` object in a response."""
+    queue = [value]
+    while queue:
+        item = queue.pop(0)
+        if isinstance(item, dict):
+            for total, rows in (("count", "rows"), ("total", "hits")):
+                if isinstance(item.get(rows), list) and total in item:
+                    return item[total], item[rows]
+            queue.extend(item.values())
+        elif isinstance(item, list):
+            queue.extend(item)
+    return None
+
+
+def _expected_size(recorded):
+    """Room for a release to add or drop data, not for a response to change character."""
+    return recorded // 4, max(2 * recorded, recorded + 20_000)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", sorted(TOOLS))
+async def test_live_default_response_is_populated_with_known_keys(client: OpenTargetsClient, name):
+    result = await TOOLS[name](client, **await _arguments(client, name))
+
+    assert result and all(value is not None for value in result.values()), (
+        f"{name} returned nothing for a well-known entity"
+    )
+    unknown = sorted(set(_key_paths(result)) - field_paths()[name])
+    assert not unknown, f"{name} returned keys that `fields` would reject: {unknown[:5]}"
+
+    recorded = json.loads(SIZES.read_text())["sizes"][name]
+    smallest, largest = _expected_size(recorded)
+    size = len(json.dumps(result))
+    # Too small means the response lost its content; too large, that it changed character.
+    assert smallest <= size <= largest, (
+        f"{name} returned {size:,} bytes; {recorded:,} were recorded. If the data really "
+        "changed, refresh tests/fixtures/response_sizes.json."
+    )
+
+
+PAGED = sorted(
+    name for name, tool in TOOLS.items() if "page_size" in inspect.signature(tool).parameters
+)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", PAGED)
+async def test_live_paging_returns_the_page_asked_for(client: OpenTargetsClient, name):
+    kwargs = await _arguments(client, name)
+    pages = [
+        _first_page(await TOOLS[name](client, **kwargs, page_index=index, page_size=2))
+        for index in (0, 1)
+    ]
+    assert all(page is not None for page in pages), f"{name} returned no paged object"
+    (total, first), (second_total, second) = pages
+
+    assert total == second_total, "the total must not depend on the page"
+    assert len(first) <= 2 and len(second) <= 2
+    assert len(first) == min(total, 2)
+    if total >= 4:
+        assert len(second) == 2
+        assert first != second, "page 1 repeats page 0"
+
+
+SINGLE_ENTITY = sorted(
+    name
+    for name, tool in TOOLS.items()
+    if [
+        parameter.name
+        for parameter in list(inspect.signature(tool).parameters.values())[1:]
+        if parameter.default is inspect.Parameter.empty
+    ]
+    in [[key] for key in UNKNOWN]
+)
+# Rejected on purpose: the workflow cannot rank drugs for a disease that does not exist.
+RAISES_FOR_UNKNOWN = {"get_drug_repurposing_candidates"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", SINGLE_ENTITY)
+async def test_live_unknown_entity_is_null_not_an_error(client: OpenTargetsClient, name):
+    (parameter,) = (
+        p.name
+        for p in list(inspect.signature(TOOLS[name]).parameters.values())[1:]
+        if p.default is inspect.Parameter.empty
+    )
+    call = TOOLS[name](client, **{parameter: UNKNOWN[parameter]})
+
+    if name in RAISES_FOR_UNKNOWN:
+        with pytest.raises(ValidationError):
+            await call
+        return
+    result = await call
+    assert list(result.values()) == [None], f"{name} answered an unknown ID with {str(result)[:120]}"
+
+
+async def _measure():
+    client = OpenTargetsClient()
+    try:
+        meta = (
+            await client._query("query { meta { dataVersion { year month } } }")
+        )["meta"]["dataVersion"]
+        sizes = {}
+        for name in sorted(TOOLS):
+            result = await TOOLS[name](client, **await _arguments(client, name))
+            sizes[name] = len(json.dumps(result))
+    finally:
+        await client.close()
+    return {"release": f"{meta['year']}.{meta['month']}", "sizes": sizes}
+
+
+if __name__ == "__main__":
+    SIZES.write_text(json.dumps(asyncio.run(_measure()), indent=2) + "\n")

@@ -27,30 +27,6 @@ class TestMetaTools:
         # 26.12 is the first release served by the API these tools are written for.
         assert (int(data["year"]), int(data["month"])) >= (26, 12)
 
-    async def test_get_association_datasources(self, client: OpenTargetsClient):
-        result = await self.meta_api.get_association_datasources(client)
-        assert result is not None
-        assert "associationDatasources" in result
-        if result.get("associationDatasources"):
-            assert isinstance(result["associationDatasources"], list)
-            if result["associationDatasources"]:
-                assert "datasource" in result["associationDatasources"][0]
-                assert "datatype" in result["associationDatasources"][0]
-
-    async def test_get_interaction_resources(self, client: OpenTargetsClient):
-        result = await self.meta_api.get_interaction_resources(client)
-        assert result is not None
-        assert "interactionResources" in result
-
-    async def test_map_ids(self, client: OpenTargetsClient):
-        query_terms = ["BRAF", "melanoma", "vemurafenib"]
-        result = await self.meta_api.map_ids(client, query_terms)
-        assert result is not None
-        assert "mapIds" in result
-        if result.get("mapIds"):
-            assert "mappings" in result["mapIds"]
-            assert "total" in result["mapIds"]
-
     async def test_map_ids_variant(self, client: OpenTargetsClient):
         query_terms = ["rs699"]
         result = await self.meta_api.map_ids(client, query_terms, entity_names=["variant"])

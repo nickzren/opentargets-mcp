@@ -2,7 +2,7 @@
 import pytest
 from opentargets_mcp.queries import OpenTargetsClient
 from opentargets_mcp.tools.study import StudyApi
-from .conftest import TEST_DISEASE_ID_ASTHMA, TEST_STUDY_ID, TEST_VARIANT_ID_1
+from .conftest import TEST_STUDY_ID, TEST_VARIANT_ID_1
 
 
 @pytest.mark.asyncio
@@ -19,25 +19,6 @@ class TestStudyTools:
         assert result["study"]["id"] == TEST_STUDY_ID
         assert "studyType" in result["study"]
         assert "traitFromSource" in result["study"]
-
-    async def test_get_studies_by_disease(self, client: OpenTargetsClient):
-        result = await self.study_api.get_studies_by_disease(
-            client, [TEST_DISEASE_ID_ASTHMA], page_size=1
-        )
-        assert result is not None
-        assert "studies" in result
-        if result.get("studies"):
-            assert "count" in result["studies"]
-            assert "rows" in result["studies"]
-
-    async def test_get_study_credible_sets(self, client: OpenTargetsClient):
-        result = await self.study_api.get_study_credible_sets(
-            client, TEST_STUDY_ID, page_size=1
-        )
-        assert result is not None
-        assert "study" in result
-        assert result["study"] is not None
-        assert "credibleSets" in result["study"]
 
     async def test_get_credible_set_by_id(self, client: OpenTargetsClient):
         seed = await self.study_api.get_study_credible_sets(

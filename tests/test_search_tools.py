@@ -83,13 +83,6 @@ class TestSearchTools:
         assert "vemurafenib" in suggestions[0].get("label", "").lower()
         assert suggestions[0].get("entity") == "drug"
 
-    async def test_get_similar_targets(self, client: OpenTargetsClient):
-        result = await self.search_api.get_similar_targets(client, TEST_TARGET_ID_BRAF, size=1)
-        assert result is not None
-        assert "target" in result
-        if result.get("target"):
-            assert "similarEntities" in result["target"]
-
     async def test_get_similar_targets_non_target_entities(self, client: OpenTargetsClient):
         result = await self.search_api.get_similar_targets(
             client, TEST_TARGET_ID_BRAF, size=3, entity_names=["disease", "drug"]
@@ -104,14 +97,6 @@ class TestSearchTools:
         result = await self.search_api.search_entities(client, "PD-1", page_size=5)
         assert result["search"]["total"] > 1
         assert "ENSG00000188389" in [hit["id"] for hit in result["search"]["hits"]]
-
-    async def test_search_facets(self, client: OpenTargetsClient):
-        result = await self.search_api.search_facets(client, query_string="cancer", page_size=1)
-        assert result is not None
-        assert "facets" in result
-        if result.get("facets"):
-            assert "categories" in result["facets"]
-            assert "hits" in result["facets"]
 
     async def test_search_entities_variant(self, client: OpenTargetsClient):
         result = await self.search_api.search_entities(client, "rs699", entity_names=["variant"], page_size=1)
