@@ -157,39 +157,6 @@ uv run pytest -m live         # calls the Open Targets API
 
 Example scripts are in [`examples/`](https://github.com/nickzren/opentargets-mcp/tree/main/examples).
 
-## Upgrading to 0.9
-
-- **HTTP and SSE listen on `127.0.0.1` by default**, not on every network interface, because the server has no authentication. To accept connections from other machines, pass `--host 0.0.0.0` or set `FASTMCP_SERVER_HOST=0.0.0.0`. The Docker image and `docker compose` already do, so they are unchanged.
-- **DepMap essentiality**: `get_target_depmap_essentiality` now returns a summary, one row per tissue: the number of cell lines screened, how many of those have a score, how many score at or below -1, and the min, median and max gene effect. The full response was about 327 KB for any gene, too large for an agent to read. To get the individual cell-line screens, pass `include_screens=True`, ideally with `tissues`:
-
-  ```python
-  # 0.8: every screen in every tissue
-  await api.get_target_depmap_essentiality(client, "ENSG00000157764")
-  # 0.9: the same rows, each with its `screens`
-  await api.get_target_depmap_essentiality(client, "ENSG00000157764", include_screens=True)
-  # 0.9: one tissue's screens
-  await api.get_target_depmap_essentiality(
-      client, "ENSG00000157764", tissues=["skin of body"], include_screens=True
-  )
-  ```
-
-- **`fields`**: every data tool except `search_suggestions` now accepts it (61 of the 65 tools; the other three take a raw GraphQL query), and paths are checked. A path the tool can never return is an error that names the closest valid path; before, it returned empty objects. A valid path is accepted even when the result is empty.
-- **Compact responses**: `get_target_known_drugs`, `get_drug_info` and `get_target_pathways_and_go_terms` take a new `compact` argument. It is off by default in 0.9, so existing calls are unchanged, and is planned to become the default in 1.0.
-- **`.env`**: the file is read when the command-line server starts, not when `opentargets_mcp.server` is imported. Code that imports the module and relied on that calls `dotenv.load_dotenv()` first.
-
-## Upgrading to 0.8
-
-0.8 moves to the GraphQL API that Open Targets introduced with the 26.12 release; the previous API is switched off on 1 February 2027. If you set `OPEN_TARGETS_API_URL` to the old `/api/v4/graphql` address, remove it.
-
-- **Paging**: `cursor` is gone. Evidence, literature and disease known-drug tools take `page_index` and `page_size`.
-- **Lists became pages**: drug warnings, pharmacogenomics, mouse phenotypes, DepMap essentiality and similar entities return `{count, rows}`. `get_drug_linked_diseases` is paged too (10 rows by default), and similar-entity `size` is capped at 500.
-- **Credible sets**: `study_locus_id` is now `credible_set_id`, and fields follow the new names (`credibleSetId`, `leadVariant`, `fineMappingMethod`, `logBayesFactor`). `get_credible_sets` takes credible set IDs, one study or one variant; filtering by region is no longer possible.
-- **Evidence scope**: `get_target_disease_evidence` no longer takes `enable_indirect`, because the API always includes descendant diseases. `get_target_disease_biomarkers` keeps it and reads the Cancer Biomarkers datasource: rows are that datasource's flat fields (`diseaseId`, `biomarkerGeneticVariations`, `drugName` and so on), and `filteredCount`, `unfilteredCount` and `upstreamCount` are gone because `count` is now exact.
-- **Moved or renamed fields**: `adverseEvents.criticalValue` is `adverseEvents.stats.criticalValue`, and `adverseEvents` is `null` for a drug with no pharmacovigilance data. Literature `earliestPubYear` and `filteredCount` are replaced by `stats.earliestPubDate`. Expression `specificity_score` and `distribution_score` are `specificityScore` and `distributionScore`. Variant intervals carry the biosample name under `biosample`, and transcript consequences no longer have SIFT or PolyPhen predictions.
-- **Approval**: `isApproved` is true only at clinical stage `APPROVAL`; a Phase 4 trial no longer counts.
-- **Schema**: `graphql_schema` returns the root `Query` type and the names of every other type (about 13 KB); pass `type_names` for full definitions. The whole schema grew to about 225 KB and is no longer returned in one piece.
-- **Removed**: `get_gene_ontology_terms`, `get_disease_otar_projects` and `get_target_tep`, whose data the API no longer serves.
-
 ## License
 
 [MIT](https://github.com/nickzren/opentargets-mcp/blob/main/LICENSE)
