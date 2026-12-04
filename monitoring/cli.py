@@ -253,7 +253,8 @@ def read_snapshot_release() -> tuple[Optional[str], Optional[str]]:
         header = SCHEMA_SNAPSHOT.read_text().splitlines()[0]
     except Exception as exc:  # noqa: BLE001 - reason is reported, not swallowed
         return None, f"schema snapshot unreadable: {type(exc).__name__}: {exc}"
-    match = re.search(r"data (\d+\.\d+)", header)
+    # The whole token, so that "26.12.1" is judged as written, not read as 26.12.
+    match = re.search(r"data (\S+)", header)
     if match is None:
         return None, f"schema snapshot header names no data release: {header!r}"
     return match.group(1), None

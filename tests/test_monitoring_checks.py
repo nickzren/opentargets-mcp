@@ -320,6 +320,22 @@ def test_snapshot_release_reports_a_header_without_a_release(tmp_path, monkeypat
     assert release is None and "unreadable" in reason
 
 
+@pytest.mark.parametrize("token", ["26.12.1", "26.12,", "26.12-rc1", "v26.12"])
+def test_a_malformed_snapshot_release_cannot_close_an_alert(tmp_path, monkeypatch, token):
+    """Reading 26.12 out of 26.12.1 would match the live release and pass."""
+    from monitoring import cli
+
+    snapshot = tmp_path / "schema.graphql"
+    snapshot.write_text(f"# Open Targets Platform API 26.12.0, data {token}\ntype Query\n")
+    monkeypatch.setattr(cli, "SCHEMA_SNAPSHOT", snapshot)
+
+    release, reason = cli.read_snapshot_release()
+    assert (release, reason) == (token, None)
+    result = evaluate_data_release("26.12", release)
+    assert result.status is Status.UNKNOWN
+    assert repr(token) in result.detail
+
+
 def test_live_release_is_read_from_the_api_and_failures_carry_a_reason(monkeypatch):
     import io
 
