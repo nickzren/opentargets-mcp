@@ -17,7 +17,7 @@ class ServerSettings(BaseSettings):
         default="stdio",
         alias="MCP_TRANSPORT",
     )
-    fastmcp_server_host: str = Field(default="0.0.0.0", alias="FASTMCP_SERVER_HOST")
+    fastmcp_server_host: str = Field(default="127.0.0.1", alias="FASTMCP_SERVER_HOST")
     fastmcp_server_port: int = Field(
         default=8000,
         alias="FASTMCP_SERVER_PORT",

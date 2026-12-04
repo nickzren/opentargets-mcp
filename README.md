@@ -121,7 +121,7 @@ The defaults work for local use. To change them, set environment variables or pa
 | Variable | Flag | Default |
 |---|---|---|
 | `MCP_TRANSPORT` | `--transport` | `stdio` (also `http`, `sse`) |
-| `FASTMCP_SERVER_HOST` | `--host` | `0.0.0.0` |
+| `FASTMCP_SERVER_HOST` | `--host` | `127.0.0.1`; the Docker image sets `0.0.0.0` |
 | `FASTMCP_SERVER_PORT` | `--port` | `8000` |
 | `OPEN_TARGETS_API_URL` | `--api` | `https://api.platform.opentargets.org/graphql` |
 | `OPEN_TARGETS_RATE_LIMIT_RPS` | `--rate-limit-rps` | `0` (off); limits incoming MCP requests |
@@ -157,6 +157,7 @@ Example scripts are in [`examples/`](https://github.com/nickzren/opentargets-mcp
 
 ## Upgrading to 0.9
 
+- **HTTP and SSE listen on `127.0.0.1` by default**, not on every network interface, because the server has no authentication. To accept connections from other machines, pass `--host 0.0.0.0` or set `FASTMCP_SERVER_HOST=0.0.0.0`. The Docker image and `docker compose` already do, so they are unchanged.
 - **DepMap essentiality**: `get_target_depmap_essentiality` now returns a summary, one row per tissue: the number of cell lines screened, how many of those have a score, how many score at or below -1, and the min, median and max gene effect. The full response was about 327 KB for any gene, too large for an agent to read. To get the individual cell-line screens, pass `include_screens=True`, ideally with `tissues`:
 
   ```python

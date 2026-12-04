@@ -358,13 +358,13 @@ def _build_arg_parser(settings: ServerSettings) -> argparse.ArgumentParser:
     parser.add_argument(
         "--host",
         default=settings.fastmcp_server_host,
-        help="Host for SSE transport (default: 0.0.0.0)",
+        help="Host for the HTTP and SSE transports (default: 127.0.0.1; use 0.0.0.0 to accept remote connections)",
     )
     parser.add_argument(
         "--port",
         type=int,
         default=settings.fastmcp_server_port,
-        help="Port for SSE transport (default: 8000)",
+        help="Port for the HTTP and SSE transports (default: 8000)",
     )
     parser.add_argument(
         "--api",

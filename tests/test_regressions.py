@@ -314,6 +314,12 @@ async def test_graphql_schema_cache_is_scoped_by_base_url(monkeypatch):
     assert schema_b == "schema two"
 
 
+def test_server_settings_bind_to_loopback_by_default(monkeypatch):
+    """The server has no authentication, so it must not listen on every interface unasked."""
+    monkeypatch.delenv("FASTMCP_SERVER_HOST", raising=False)
+    assert ServerSettings().fastmcp_server_host == "127.0.0.1"
+
+
 def test_server_settings_uses_environment_aliases(monkeypatch):
     monkeypatch.setenv("MCP_TRANSPORT", "http")
     monkeypatch.setenv("FASTMCP_SERVER_HOST", "127.0.0.1")
