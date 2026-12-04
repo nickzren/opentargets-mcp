@@ -39,11 +39,11 @@ async def generate_drug_safety_profile(drug_name: str):
         print("\nStep 2: Checking for black box warnings and withdrawal status...")
         drug_warnings = await drug_api.get_drug_warnings(client, drug_id)
         drug_data = drug_warnings.get("drug", {})
-        # A missing flag means the warnings could not be ruled out, not that there are none.
-        has_black_box_warning = drug_data.get("blackBoxWarning", "unknown")
-        is_withdrawn = drug_data.get("hasBeenWithdrawn", "unknown")
-        print(f" - Black Box Warning: {has_black_box_warning}")
-        print(f" - Has Been Withdrawn: {is_withdrawn}")
+        # None means the warnings could not be ruled out, not that there are none.
+        has_black_box_warning = drug_data.get("blackBoxWarning")
+        is_withdrawn = drug_data.get("hasBeenWithdrawn")
+        print(f" - Black Box Warning: {'unknown' if has_black_box_warning is None else has_black_box_warning}")
+        print(f" - Has Been Withdrawn: {'unknown' if is_withdrawn is None else is_withdrawn}")
 
         # 3. Get the top 5 most significant adverse events
         print("\nStep 3: Fetching top 5 significant adverse events...")
@@ -53,7 +53,8 @@ async def generate_drug_safety_profile(drug_name: str):
         # 4. Get the drug's mechanism of action by finding its linked targets
         print("\nStep 4: Fetching linked targets to understand mechanism of action...")
         linked_targets_result = await drug_api.get_drug_linked_targets(client, drug_id)
-        linked_targets = (linked_targets_result.get("drug", {}).get("linkedTargets") or {}).get("rows", [])
+        # None means Open Targets records no mechanism for the drug, not that it has no targets.
+        linked_targets = linked_targets_result.get("drug", {}).get("linkedTargets")
 
         # 5. Assemble and print the final summary
         summary: Dict[str, Any] = {
@@ -63,7 +64,9 @@ async def generate_drug_safety_profile(drug_name: str):
                 "is_withdrawn_from_market": is_withdrawn,
                 "top_adverse_events": [{"event": event.get("name"), "count": event.get("count"), "logLR": event.get("logLR")} for event in adverse_events]
             },
-            "mechanism_of_action_targets": [{"symbol": target.get("approvedSymbol"), "id": target.get("id")} for target in linked_targets]
+            "mechanism_of_action_targets": None if linked_targets is None else [
+                {"symbol": target.get("approvedSymbol"), "id": target.get("id")} for target in linked_targets.get("rows", [])
+            ]
         }
 
         print("\n--- Workflow Complete: Drug Safety Profile Summary ---")
