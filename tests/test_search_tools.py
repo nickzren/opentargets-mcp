@@ -147,3 +147,30 @@ async def test_search_facets_defaults_to_the_entities_that_have_facets(entity_na
 
     await SearchApi().search_facets(_RecordingClient(), "BRAF", entity_names=entity_names)
     assert captured["entityNames"] == sent
+
+
+@pytest.mark.asyncio
+async def test_search_suggestions_keeps_hits_whose_object_is_null():
+    """The schema allows `object: null`; such a hit still has a name and an ID."""
+
+    class _HitsClient:
+        async def _query(self, *_args, **_kwargs):
+            return {
+                "search": {
+                    "hits": [
+                        {"id": "MONDO_0005105", "entity": "disease", "name": "melanoma", "object": None},
+                        {
+                            "id": "ENSG00000258839",
+                            "entity": "target",
+                            "name": "melanocortin 1 receptor",
+                            "object": {"approvedSymbol": "MC1R"},
+                        },
+                    ]
+                }
+            }
+
+    result = await SearchApi().search_suggestions(_HitsClient(), "melan")
+
+    by_label = {item["label"]: item["id"] for item in result["suggestions"]}
+    assert by_label["melanoma"] == "MONDO_0005105"
+    assert by_label["melanocortin 1 receptor"] == "ENSG00000258839"

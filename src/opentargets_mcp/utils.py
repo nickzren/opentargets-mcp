@@ -154,6 +154,24 @@ def flatten_mechanism_targets(
     return list(targets_by_id.values())
 
 
+def linked_targets(
+    mechanisms: Any,
+    *,
+    copy_mechanism_fields: bool = False,
+) -> Optional[dict[str, Any]]:
+    """Summarise a drug's mechanism targets as `{count, rows}`.
+
+    Upstream returns null, not an empty list, for a drug with no recorded
+    mechanism. That stays null: no record is not the same as zero targets.
+    """
+    if not isinstance(mechanisms, dict):
+        return None
+    targets = flatten_mechanism_targets(
+        mechanisms.get("rows"), copy_mechanism_fields=copy_mechanism_fields
+    )
+    return {"count": len(targets), "rows": targets}
+
+
 def clinical_stage_to_phase(stage: Any) -> int:
     """Convert Open Targets clinical stage strings to the legacy numeric phase."""
     if isinstance(stage, bool):

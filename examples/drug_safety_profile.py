@@ -39,8 +39,9 @@ async def generate_drug_safety_profile(drug_name: str):
         print("\nStep 2: Checking for black box warnings and withdrawal status...")
         drug_warnings = await drug_api.get_drug_warnings(client, drug_id)
         drug_data = drug_warnings.get("drug", {})
-        has_black_box_warning = drug_data.get("blackBoxWarning", False)
-        is_withdrawn = drug_data.get("hasBeenWithdrawn", False)
+        # A missing flag means the warnings could not be ruled out, not that there are none.
+        has_black_box_warning = drug_data.get("blackBoxWarning", "unknown")
+        is_withdrawn = drug_data.get("hasBeenWithdrawn", "unknown")
         print(f" - Black Box Warning: {has_black_box_warning}")
         print(f" - Has Been Withdrawn: {is_withdrawn}")
 
@@ -52,7 +53,7 @@ async def generate_drug_safety_profile(drug_name: str):
         # 4. Get the drug's mechanism of action by finding its linked targets
         print("\nStep 4: Fetching linked targets to understand mechanism of action...")
         linked_targets_result = await drug_api.get_drug_linked_targets(client, drug_id)
-        linked_targets = linked_targets_result.get("drug", {}).get("linkedTargets", {}).get("rows", [])
+        linked_targets = (linked_targets_result.get("drug", {}).get("linkedTargets") or {}).get("rows", [])
 
         # 5. Assemble and print the final summary
         summary: Dict[str, Any] = {

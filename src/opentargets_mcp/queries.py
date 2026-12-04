@@ -421,7 +421,11 @@ class OpenTargetsClient:
                 status=response.status,
             )
 
-        data = result.get("data", {})
+        data = result.get("data")
+        if not isinstance(data, dict):
+            # A 200 without a data object is a broken response, not an empty
+            # answer. Raising keeps it out of the cache, so the next call retries.
+            raise NetworkError("Open Targets API returned a response without data")
         self._set_cached(cache_key, data)
         return copy.deepcopy(data)
 

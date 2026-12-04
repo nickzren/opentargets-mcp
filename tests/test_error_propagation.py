@@ -218,3 +218,31 @@ async def test_unexpected_exception_stays_masked(monkeypatch):
 
     assert result.is_error
     assert "hunter2" not in _error_text(result)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "body",
+    ["{}", '{"data": null}', '{"data": []}', '{"message": "upstream maintenance"}'],
+)
+async def test_http_200_without_a_data_object_fails_and_is_not_cached(body):
+    """A broken 200 used to be returned as `{}` and replayed from the cache for an hour."""
+    client = _client_with([body, GOOD_BODY])
+
+    with pytest.raises(NetworkError, match="response without data"):
+        await client._query("{ target { id } }")
+
+    # Same cache key: the next call must reach upstream and can recover.
+    result = await client._query("{ target { id } }")
+    assert result == {"target": {"id": "ENSG00000157764"}}
+    assert client.session.calls == 2
+
+
+@pytest.mark.asyncio
+async def test_unknown_entity_is_a_valid_answer_and_is_cached():
+    """`{"data": {"target": null}}` is upstream saying "no such entity", not a broken response."""
+    client = _client_with(['{"data": {"target": null}}'])
+
+    assert await client._query("{ target { id } }") == {"target": None}
+    assert await client._query("{ target { id } }") == {"target": None}
+    assert client.session.calls == 1
