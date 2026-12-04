@@ -101,6 +101,10 @@ def _usual_size(recorded):
     return recorded // 4, max(2 * recorded, recorded + 20_000)
 
 
+# The fields that identify an entity; credible sets have no `id`.
+IDENTITY = ("id", "credibleSetId")
+
+
 def _has_value(value):
     """True when a response subtree holds at least one value, however deep."""
     if isinstance(value, dict):
@@ -119,11 +123,12 @@ def _check_populated(name, result):
     assert result, f"{name} returned nothing for a well-known entity"
     for root, value in result.items():
         assert _has_value(value), f"{name} returned an empty `{root}` for a well-known entity"
-        if f"{root}.id" in field_paths()[name]:
-            rows = value if isinstance(value, list) else [value]
-            assert all(isinstance(row, dict) and row.get("id") for row in rows), (
-                f"{name} returned `{root}` without its id"
-            )
+        rows = value if isinstance(value, list) else [value]
+        for key in IDENTITY:
+            if f"{root}.{key}" in field_paths()[name]:
+                assert all(isinstance(row, dict) and row.get(key) for row in rows), (
+                    f"{name} returned `{root}` without its {key}"
+                )
 
 
 @pytest.mark.parametrize(
@@ -139,6 +144,8 @@ def _check_populated(name, result):
         ("get_targets_batch", {"targets": []}),
         ("get_targets_batch", {"targets": [{"id": "ENSG00000157764"}, {"approvedSymbol": "EGFR"}]}),
         ("get_targets_batch", {"targets": [{"id": "ENSG00000157764"}, None]}),
+        ("get_credible_set_by_id", {"credibleSet": {"studyId": "GCST90002357"}}),
+        ("get_credible_set_colocalisation", {"credibleSet": {"credibleSetId": None, "studyId": "x"}}),
     ],
 )
 def test_a_response_that_lost_its_content_is_not_populated(name, result):
@@ -153,6 +160,7 @@ def test_a_response_that_lost_its_content_is_not_populated(name, result):
         ("get_target_tractability", {"target": {"id": "ENSG00000157764", "tractability": []}}),
         ("get_target_known_drugs", {"target": {"knownDrugs": {"count": 0, "rows": []}}}),
         ("get_targets_batch", {"targets": [{"id": "ENSG00000157764", "synonyms": []}]}),
+        ("get_credible_set_by_id", {"credibleSet": {"credibleSetId": "0" * 32, "locus": {"count": 0, "rows": []}}}),
     ],
 )
 def test_an_entity_with_empty_nested_lists_is_populated(name, result):
