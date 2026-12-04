@@ -6,17 +6,20 @@ data. These check what an agent relies on instead:
 * every key a tool returns is a valid `fields` path for it;
 * a paged tool returns the page asked for, distinct pages and a stable total;
 * an unknown entity is answered with null, not an error;
-* a default response is populated, and its size stays near the size recorded
-  for the data release.
+* a default response is populated.
 
-Refresh the recorded sizes after an Open Targets data release with
-`uv run python -m tests.test_tool_contracts`.
+The size of each default response is recorded per data release. A live size far
+from the recorded one is reported as a warning, not a failure: upstream adds and
+drops data, and size budgets are enforced on fixed fixtures. Refresh the recorded
+sizes after an Open Targets data release with
+`uv run python -m tests.test_tool_contracts`; the diff shows which tools grew.
 """
 
 import asyncio
 import inspect
 import json
 import pathlib
+import warnings
 
 import pytest
 
@@ -47,11 +50,9 @@ ARGUMENTS = {
     "query_string": "BRAF",
 }
 # Arguments a tool needs beyond its required ones to give a meaningful answer.
-EXTRA = {
-    "get_credible_sets": {"variant_ids": [VARIANT]},
-    # Paging applies to this tool only in compact form.
-    "get_target_pathways_and_go_terms": {"compact": True},
-}
+EXTRA = {"get_credible_sets": {"variant_ids": [VARIANT]}}
+# This tool pages only in compact form; its default response is the full one.
+PAGING_EXTRA = {"get_target_pathways_and_go_terms": {"compact": True}}
 UNKNOWN = {
     "ensembl_id": "ENSG00000000000",
     "efo_id": "MONDO_9999999",
@@ -95,9 +96,13 @@ def _first_page(value):
     return None
 
 
-def _expected_size(recorded):
+def _usual_size(recorded):
     """Room for a release to add or drop data, not for a response to change character."""
     return recorded // 4, max(2 * recorded, recorded + 20_000)
+
+
+def test_every_tool_has_a_recorded_size():
+    assert set(json.loads(SIZES.read_text())["sizes"]) == set(TOOLS)
 
 
 @pytest.mark.asyncio
@@ -111,14 +116,14 @@ async def test_live_default_response_is_populated_with_known_keys(client: OpenTa
     unknown = sorted(set(_key_paths(result)) - field_paths()[name])
     assert not unknown, f"{name} returned keys that `fields` would reject: {unknown[:5]}"
 
-    recorded = json.loads(SIZES.read_text())["sizes"][name]
-    smallest, largest = _expected_size(recorded)
+    recorded = json.loads(SIZES.read_text())
+    smallest, largest = _usual_size(recorded["sizes"][name])
     size = len(json.dumps(result))
-    # Too small means the response lost its content; too large, that it changed character.
-    assert smallest <= size <= largest, (
-        f"{name} returned {size:,} bytes; {recorded:,} were recorded. If the data really "
-        "changed, refresh tests/fixtures/response_sizes.json."
-    )
+    if not smallest <= size <= largest:
+        warnings.warn(
+            f"{name} returned {size:,} bytes; {recorded['sizes'][name]:,} were recorded for "
+            f"Open Targets {recorded['release']}. Refresh tests/fixtures/response_sizes.json."
+        )
 
 
 PAGED = sorted(
@@ -129,7 +134,7 @@ PAGED = sorted(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("name", PAGED)
 async def test_live_paging_returns_the_page_asked_for(client: OpenTargetsClient, name):
-    kwargs = await _arguments(client, name)
+    kwargs = {**await _arguments(client, name), **PAGING_EXTRA.get(name, {})}
     pages = [
         _first_page(await TOOLS[name](client, **kwargs, page_index=index, page_size=2))
         for index in (0, 1)

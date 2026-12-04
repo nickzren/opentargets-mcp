@@ -47,7 +47,7 @@
     "get_target_known_drugs": 52475,
     "get_target_literature_occurrences": 2058,
     "get_target_mouse_phenotypes": 5734,
-    "get_target_pathways_and_go_terms": 2104,
+    "get_target_pathways_and_go_terms": 28681,
     "get_target_prioritization": 1009,
     "get_target_safety_information": 194,
     "get_target_subcellular_locations": 1550,
