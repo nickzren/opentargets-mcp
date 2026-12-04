@@ -235,7 +235,7 @@ def test_data_release_passes_when_the_snapshot_is_current():
     assert result.status is Status.PASS
 
 
-@pytest.mark.parametrize("live", ["27.03", "27.3", "26.13", "100.01"])
+@pytest.mark.parametrize("live", ["27.03", "27.3", "27.12", "100.01"])
 def test_data_release_fails_when_a_newer_release_is_live(live):
     result = evaluate_data_release(live, "26.12")
     assert result.status is Status.FAIL
@@ -257,8 +257,22 @@ def test_an_older_live_release_is_not_a_new_release(live):
     assert "refresh" not in result.detail
 
 
-@pytest.mark.parametrize("live, snapshot", [("latest", "26.12"), ("26.12", "26"), ("26.x", "26.12")])
-def test_a_release_that_is_not_year_dot_month_is_unknown(live, snapshot):
+@pytest.mark.parametrize(
+    "live, snapshot",
+    [
+        ("latest", "26.12"),
+        ("26.12", "26"),
+        ("26.x", "26.12"),
+        ("26.12.1", "26.12"),
+        ("-26.12", "26.12"),
+        # Not calendar months: 26.00 would close an alert and 26.13 open one.
+        ("26.00", "26.12"),
+        ("26.13", "26.12"),
+        ("27.03", "26.0"),
+        ("27.03", "26.13"),
+    ],
+)
+def test_a_release_that_is_not_a_year_and_a_calendar_month_is_unknown(live, snapshot):
     result = evaluate_data_release(live, snapshot)
     assert result.status is Status.UNKNOWN
     assert "is not a year.month release" in result.detail

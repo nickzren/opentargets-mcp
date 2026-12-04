@@ -164,12 +164,15 @@ def evaluate_registry_divergence(
 
 
 def _release_number(release: str) -> Optional[tuple[int, int]]:
-    """Return (year, month) so that "27.3" and "27.03" are one release."""
+    """Return (year, month) so that "27.3" and "27.03" are one release.
+
+    None for anything else, month 0 or 13 included: a malformed value must not
+    open or close an alert.
+    """
     year, _, month = release.partition(".")
-    try:
-        return int(year), int(month)
-    except ValueError:
+    if not (year.isdecimal() and month.isdecimal() and 1 <= int(month) <= 12):
         return None
+    return int(year), int(month)
 
 
 def evaluate_data_release(
@@ -202,7 +205,7 @@ def evaluate_data_release(
             condition,
             Status.UNKNOWN,
             "release lookup failed",
-            f"{unreadable!r} is not a year.month release",
+            f"{unreadable!r} is not a year.month release with a month from 1 to 12",
         )
 
     if live == snapshot:

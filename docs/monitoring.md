@@ -54,8 +54,9 @@ checklist in `AGENTS.md`; refreshing the snapshot on the default branch makes th
 next run pass and closes it. An older live release (a rollback, or a snapshot taken
 ahead of the API) passes: there is nothing to refresh for, and the `schema` job
 reports a query the live API rejects. A lookup that fails, or a release that is not
-`year.month`, is UNKNOWN, not a new release. Like every FAIL, a new release also fails
-the monitor run until the snapshot is refreshed.
+a year and a month from 1 to 12, is UNKNOWN: it neither opens nor closes an issue.
+Like every FAIL, a new release also fails the monitor run until the snapshot is
+refreshed.
 
 ### Package health assertions
 
