@@ -3,7 +3,11 @@ updates:
   - package-ecosystem: "uv"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
+    # Propose a release only after it has been out for a week. Security
+    # updates are not delayed.
+    cooldown:
+      default-days: 7
     # The lockfile pins CI and local installs only. The ranges in
     # pyproject.toml decide what users install, so they are not changed here.
     versioning-strategy: "lockfile-only"
@@ -11,14 +15,18 @@ updates:
     # pyproject.toml.
     allow:
       - dependency-type: "all"
+    # One pull request a month for the whole lockfile, major updates included.
     groups:
       uv:
-        update-types: ["minor", "patch"]
+        patterns: ["*"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
+    cooldown:
+      default-days: 7
+    # One pull request a month for every action, major updates included.
     groups:
       github-actions:
-        update-types: ["minor", "patch"]
+        patterns: ["*"]
